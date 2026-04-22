@@ -1,0 +1,39 @@
+1️⃣ Backend table (user_progress)
+
+Your backend engineer would create something like:
+
+user_id	step_id	status	updated_at
+123	basic-info	completed	2026-04-06 12:01
+123	kyc	pending	null
+123	bank-accounts	pending	null
+
+Columns explained:
+
+user_id – identifies the user.
+step_id – e.g., basic-info, kyc, bank-accounts.
+status – completed, draft, pending.
+updated_at – for timestamps and debugging.
+
+Optional: store partial payloads in a JSON column if needed.
+
+2️⃣ Frontend logic
+On page load / route change:
+const progress = await fetch(`/api/signup/progress?user_id=123`);
+Returns which steps are completed, current, pending.
+Sidebar rendering:
+steps.map(step => {
+  let className = '';
+  if(progress[step.id] === 'completed') className = 'done';
+  else if(progress[step.id] === 'current') className = 'current';
+  else className = 'pending';
+});
+CSS handles colors / icons for done, current, pending.
+Submit button per step:
+On click: send payload to backend.
+Backend marks step_id as completed.
+Frontend moves automatically to next step.
+3️⃣ Benefits
+User can resume signup on another device.
+Steps are atomic: no step is skipped accidentally.
+Frontend sidebar accurately reflects progress.
+Easy to implement drafts or partial save if needed.
