@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import { FaArrowDownLong, FaArrowUpLong, FaPenToSquare, FaPlus } from "react-icons/fa6";
 import { ImStatsBars } from "react-icons/im";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import Overlay from "../overlay";
-import "../table.css";
 import useFunds, { type Fund } from "../../../hooks/funds/useFunds";
 import useInvestmentAssetClasses from "../../../hooks/transactions/useInvestmentAssetClasses";
 import useInvestmentInstruments from "../../../hooks/transactions/useInvestmentInstruments";
@@ -145,7 +145,7 @@ export default function FundComplianceForm() {
 
   return (
     <div style={{ display: "grid", gap: "18px" }}>
-      <section className="table-container" style={{ overflow: "visible" }}>
+      <section className="p-0" style={{ overflow: "visible" }}>
         <div className="top-sub-container-left">
           <h2 className="heading">
             <span>Fund Compliance Control Board</span>
@@ -192,14 +192,14 @@ export default function FundComplianceForm() {
         {evaluationMessage && <div style={evaluationToneStyle[evaluationMessage.tone]}>{evaluationMessage.text}</div>}
       </section>
 
-      <section className="table-container">
+      <section className="p-0">
         <div className="top-sub-container-left">
           <h2 className="heading"><span>Rules</span><span className="gradient-line"></span></h2>
         </div>
         <RulesTable rules={rules} onEdit={(rule) => { setEditingRule(rule); setRuleModalOpen(true); }} onDelete={(id) => void handleDelete(id)} />
       </section>
 
-      <section className="table-container">
+      <section className="p-0">
         <div className="top-sub-container-left">
           <h2 className="heading"><span>Breach Workflow</span><span className="gradient-line"></span></h2>
         </div>

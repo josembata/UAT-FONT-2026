@@ -1,13 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
-import "../table.css";
 import useAccountStatuses from "../../../hooks/investor_config/useAccountStatuses";
 import type { AccountStatus, CreateAccountStatusDTO } from "../../../hooks/investor_config/useAccountStatuses";
 import { api } from "../../../../../config/api";
+import { DataTable, TableContainer, SearchInput, Pagination, type Column } from "../DataTable";
+import { CreateButton } from "../CreateButton";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: AccountStatus[]; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; onEdit: (item: AccountStatus) => void; onDelete: (id: number) => Promise<void>; onOpenCreate: () => void } }
@@ -25,22 +23,28 @@ export default function AccountStatusesForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof AccountStatus>("statusName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
-  const SortIcon = ({ field }: { field: keyof AccountStatus }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  const filtered = params.rows.filter((r) => [r.statusCode, r.statusName, r.description || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase()));
-  const sorted = [...filtered].sort((a, b) => { const av = String(a[sortField] ?? ""); const bv = String(b[sortField] ?? ""); return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av); });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  return <div className="table-container">
-    <div className="top-sub-container-left">
-      <h2 className="heading"><span>Account Statuses</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {params.rows.length} Statuses</span></span></h2>
-      <div className="top-sub-container-right"><button type="button" onClick={params.onOpenCreate} className="submit-btn">New Status</button><div className="table-search"><input type="text" placeholder="Search account statuses..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div></div>
+  const filtered = useMemo(() => params.rows.filter((r) => [r.statusCode, r.statusName, r.description || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase())), [params.rows, searchTerm]);
+  const paginatedData = useMemo(() => { const start = (currentPage - 1) * pageSize; return filtered.slice(start, start + pageSize); }, [filtered, currentPage, pageSize]);
+  const totalPages = Math.ceil(filtered.length / pageSize);
+
+  const columns: Column<AccountStatus>[] = [
+    { key: 'statusCode', label: 'Code', sortable: true, width: '150px', render: (value) => <span className="font-semibold text-gray-900">{value}</span> },
+    { key: 'statusName', label: 'Name', sortable: true },
+    { key: 'description', label: 'Description', sortable: true, render: (value) => value || '-' },
+  ];
+
+  return (
+    <div className="p-0">
+      <TableContainer title="Account Statuses" stats={<div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white"><ImStatsBars className="h-4 w-4" /><span className="text-sm font-semibold">{filtered.length} of {params.rows.length} Statuses</span></div>} actions={<><SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search account statuses..." /><CreateButton onClick={params.onOpenCreate}>New Status</CreateButton></>}>
+        <DataTable data={paginatedData} columns={columns} rowKey="id" loading={params.loading} onEdit={params.onEdit} onDelete={(row) => params.onDelete(row.id)} emptyMessage="No statuses found" />
+        <Pagination currentPage={currentPage} totalPages={totalPages} pageSize={pageSize} totalItems={filtered.length} onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} />
+      </TableContainer>
     </div>
-    <table className="table"><thead><tr className="th-row"><th className="round-top-left-corner" onClick={() => { setSortField("statusCode"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Code <SortIcon field="statusCode" /></th><th onClick={() => { setSortField("statusName"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Name <SortIcon field="statusName" /></th><th onClick={() => { setSortField("description"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Description <SortIcon field="description" /></th><th className="round-top-right-corner">Actions</th></tr></thead>
-      <tbody>{sorted.map((row) => <tr key={row.id} className="td-row"><td><strong>{row.statusCode}</strong></td><td>{row.statusName}</td><td>{row.description || "-"}</td><td><div className="actions-column"><span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span><span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span></div></td></tr>)}{sorted.length === 0 && <tr><td colSpan={4} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>}</tbody>
-    </table>
-  </div>;
+  );
 }
 
 interface FormExtendedProps extends FormProps { editingStatus: AccountStatus | null; onCreate: (data: CreateAccountStatusDTO) => Promise<AccountStatus>; onUpdate: (id: number, data: Partial<CreateAccountStatusDTO>) => Promise<AccountStatus> }

@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
 import { FaLock, FaLockOpen, FaPlus, FaUserCheck } from "react-icons/fa";
-import "../table.css";
 import useUsers, { type SaveUserDTO, type User } from "../../../hooks/access_control/useUsers";
 import useRoles from "../../../hooks/access_control/useRoles";
 import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
@@ -186,7 +184,7 @@ function Data({ params }: DataProps) {
   };
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       <div className="top-sub-container-left">
         <h2 className="heading">
           <span>Users</span>

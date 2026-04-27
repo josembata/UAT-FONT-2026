@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
 import Overlay from "../overlay";
 import FriendlyErrorModal from "../friendlyErrorModal";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
-import "../table.css";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
 import useInvestors from "../../../hooks/investor_management/useInvestors";
 import type { Investor, CreateInvestorDTO } from "../../../hooks/investor_management/useInvestors";
@@ -14,8 +10,9 @@ import { api } from "../../../../../config/api";
 import { useNavigate } from "react-router-dom";
 import { formatApiError } from "../../../shared/utils/formatApiError";
 import { markApiErrorHandled } from "../../../../../config/api";
-import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton } from "../CreateButton";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: Investor[]; pagination: PaginationState; loading: boolean; error: string | null; query: string; setQuery: (value: string) => void; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: Investor) => void; onDelete: (id: number) => Promise<void>; onApprove: (id: number) => Promise<void>; onPageChange: (page: number) => void; onPageSizeChange: (size: number) => void } }
@@ -99,8 +96,6 @@ export default function InvestorsForm() {
 
 function Data({ params }: DataProps) {
   const navigate = useNavigate();
-  const [sortField, setSortField] = useState<keyof Investor>("displayName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [kycProgressByInvestor, setKycProgressByInvestor] = useState<Record<number, KycProgress>>({});
 
   useEffect(() => {
@@ -135,15 +130,6 @@ function Data({ params }: DataProps) {
     };
   }, [params.rows]);
 
-  const SortIcon = ({ field }: { field: keyof Investor }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-
-  const filtered = params.rows;
-
-  const sorted = [...filtered].sort((a, b) => {
-    const av = String(a[sortField] ?? "");
-    const bv = String(b[sortField] ?? "");
-    return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
-  });
 
   const handleApprove = async (id: number) => {
     const progress = kycProgressByInvestor[id];
@@ -166,68 +152,160 @@ function Data({ params }: DataProps) {
     navigate(`/main-app/investor_management/investor-documents?investorId=${investorId}`);
   };
 
+  const columns: Column<Investor>[] = [
+    {
+      key: 'investorCode',
+      label: 'Code',
+      sortable: true,
+      width: '120px',
+      render: (value) => <span className="font-normal text-gray-900">{value}</span>,
+    },
+    {
+      key: 'displayName',
+      label: 'Name',
+      sortable: true,
+      width: '150px',
+    },
+    {
+      key: 'email',
+      label: 'Email',
+      sortable: true,
+      render: (value) => value || '-',
+    },
+    {
+      key: 'mobileNumber',
+      label: 'Mobile',
+      sortable: true,
+      render: (value) => value || '-',
+    },
+    {
+      key: 'investorType',
+      label: 'Type',
+      sortable: true,
+      render: (value: any) => value?.investorTypeName || value?.investorTypeCode || '-',
+    },
+    {
+      key: 'kycStatus',
+      label: 'KYC Status',
+      sortable: true,
+      render: (value: any, row) => {
+        const status = value?.statusName || value?.statusCode || '-';
+        const variant = status.toLowerCase().includes('complete') ? 'success' : 'warning';
+        return <Badge variant={variant}>{status}</Badge>;
+      },
+    },
+    {
+      key: 'id',
+      label: 'KYC Completion',
+      render: (value, row) => {
+        const progress = kycProgressByInvestor[value as number];
+        if (!progress) return '-';
+        return (
+          <span className="text-xs">
+            {progress.completionPercent}% ({progress.submittedMandatory}/{progress.requiredMandatory})
+          </span>
+        );
+      },
+    },
+    {
+      key: 'investorStatus',
+      label: 'Investor Status',
+      sortable: true,
+      render: (value: any) => {
+        const status = value?.statusName || value?.statusCode || '-';
+        const variant = status.toLowerCase().includes('active') ? 'success' : status.toLowerCase().includes('pending') ? 'warning' : 'default';
+        return <Badge variant={variant}>{status}</Badge>;
+      },
+    },
+    {
+      key: 'riskCategory',
+      label: 'Risk Category',
+      render: (value: any) => value?.riskName || value?.riskCode || '-',
+    },
+    {
+      key: 'linkedUser',
+      label: 'Linked User',
+      render: (value: any) => value?.username || '-',
+    },
+    {
+      key: 'approvedBy',
+      label: 'Approved By',
+      render: (value: any) => value?.username || '-',
+    },
+    {
+      key: 'approvedAt',
+      label: 'Approved At',
+      sortable: true,
+      render: (value) => value ? new Date(value).toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-',
+    },
+  ];
+
+  const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
+
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading"><span>Investors</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{params.rows.length} on this page of {params.pagination.totalElements} Investors</span></span></h2>
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <div className="table-search"><input type="text" placeholder="Search investors..." value={params.query} onChange={(e) => params.setQuery(e.target.value)} /></div>
+    <div className="p-0">
+      <TableContainer
+        title="Investors"
+        stats={
+          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
+            <ImStatsBars className="h-4 w-4" />
+            <span className="text-sm font-semibold">
+              {params.rows.length} on this page of {params.pagination.totalElements} Investors
+            </span>
+          </div>
+        }
+        actions={
+          <>
+            <SearchInput
+              value={params.query}
+              onChange={params.setQuery}
+              placeholder="Search investors..."
+            />
+            <CreateButton onClick={() => params.setForm(true)}>
+              New Investor
+            </CreateButton>
+          </>
+        }
+      >
+        <DataTable
+          data={params.rows}
+          columns={columns}
+          rowKey="id"
+          loading={params.loading}
+          onEdit={params.onEdit}
+          onDelete={(row) => params.onDelete(row.id)}
+          onView={(row) => openKyc(row.id)}
+          emptyMessage="No investors found"
+        />
+
+        {/* Custom Actions Row */}
+        <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+          <div className="flex flex-wrap gap-2">
+            {params.rows.map((row) => (
+              <div key={row.id} className="flex items-center gap-2">
+                {!row.approvedAt && !row.approvedBy && kycProgressByInvestor[row.id]?.completed && (
+                  <button
+                    type="button"
+                    onClick={() => handleApprove(row.id)}
+                    className="rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white transition-all hover:bg-green-700"
+                  >
+                    Approve {row.investorCode}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
-      <table className="table" data-pagination-mode="server">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => { setSortField("investorCode"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Code <SortIcon field="investorCode" /></th>
-            <th onClick={() => { setSortField("displayName"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Name <SortIcon field="displayName" /></th>
-            <th>Email</th>
-            <th>Mobile</th>
-            <th>Type</th>
-            <th>KYC Status</th>
-            <th>KYC Completion</th>
-            <th>Investor Status</th>
-            <th>Risk Category</th>
-            <th>Linked User</th>
-            <th>Approved By</th>
-            <th>Approved At</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.investorCode}</strong></td>
-              <td>{row.displayName}</td>
-              <td>{row.email || "-"}</td>
-              <td>{row.mobileNumber || "-"}</td>
-              <td>{row.investorType?.investorTypeName || row.investorType?.investorTypeCode || "-"}</td>
-              <td>{row.kycStatus?.statusName || row.kycStatus?.statusCode || "-"}</td>
-              <td>
-                {kycProgressByInvestor[row.id]
-                  ? `${kycProgressByInvestor[row.id].completionPercent}% (${kycProgressByInvestor[row.id].submittedMandatory}/${kycProgressByInvestor[row.id].requiredMandatory})`
-                  : "-"}
-              </td>
-              <td>{row.investorStatus?.statusName || row.investorStatus?.statusCode || "-"}</td>
-              <td>{row.riskCategory?.riskName || row.riskCategory?.riskCode || "-"}</td>
-              <td>{row.linkedUser?.username || "-"}</td>
-              <td>{row.approvedBy?.username || "-"}</td>
-              <td>{row.approvedAt ? row.approvedAt.replace("T", " ").substring(0, 16) : "-"}</td>
-              <td>
-                <div className="actions-column" style={{ gap: "6px" }}>
-                  <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => openKyc(row.id)}>KYC</button>
-                  {!row.approvedAt && !row.approvedBy && kycProgressByInvestor[row.id]?.completed && (
-                    <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => handleApprove(row.id)}>Approve</button>
-                  )}
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span>
-                  <span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sorted.length === 0 && <tr><td colSpan={13} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>}
-        </tbody>
-      </table>
-      <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+
+        <Pagination
+          currentPage={params.pagination.page + 1}
+          totalPages={totalPages}
+          pageSize={params.pagination.size}
+          totalItems={params.pagination.totalElements}
+          onPageChange={(page) => params.onPageChange(page - 1)}
+          onPageSizeChange={params.onPageSizeChange}
+        />
+      </TableContainer>
     </div>
   );
 }
@@ -513,9 +591,6 @@ function Form({ params, editingInvestor, onCreate, onUpdate, options }: Extended
   );
 }
 
-function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(true)} className="submit-btn">New Investor</button>;
-}
 
 const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, pointerEvents: "auto", transition: "all 0.3s ease-out" };
 const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, pointerEvents: "none", transition: "all 0.3s ease-out" };

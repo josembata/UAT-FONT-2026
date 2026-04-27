@@ -1,14 +1,12 @@
 import { useState, useEffect } from "react";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import '../table.css';
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
 import useCountries from "../../../hooks/master_setup/useCountries";
 import type { Country, CreateCountryDTO } from "../../../hooks/master_setup/useCountries";
 import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { DataTable, TableContainer, SearchInput, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 
 interface FormProps {
   params: {
@@ -151,183 +149,48 @@ export default function CountriesForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof Country>("countryName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-
-  const handleSortClick = (field: keyof Country) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: keyof Country }) => {
-    if (sortField !== field)
-      return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? (
-      <FaArrowUpLong style={{ marginLeft: 5 }} />
-    ) : (
-      <FaArrowDownLong style={{ marginLeft: 5 }} />
-    );
-  };
-
-  const filteredData = params.countries;
-
-  const totalCount = params.pagination.totalElements;
-  const visibleCount = filteredData.length;
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = a[sortField];
-    const bValue = b[sortField];
-
-    if (typeof aValue === "string" && typeof bValue === "string") {
-      return sortDirection === "asc"
-        ? aValue.localeCompare(bValue)
-        : bValue.localeCompare(aValue);
-    }
-
-    if (typeof aValue === "boolean" && typeof bValue === "boolean") {
-      return sortDirection === "asc"
-        ? Number(aValue) - Number(bValue)
-        : Number(bValue) - Number(aValue);
-    }
-
-    return 0;
-  });
+  const columns: Column<Country>[] = [
+    { key: 'isoCode2', label: 'ISO 2', sortable: true, width: '100px', render: (value) => <span className="font-semibold text-gray-900">{value}</span> },
+    { key: 'isoCode3', label: 'ISO 3', sortable: true, width: '100px' },
+    { key: 'countryName', label: 'Country Name', sortable: true },
+    { key: 'nationalityName', label: 'Nationality', sortable: true },
+    { key: 'isActive', label: 'Status', sortable: true, width: '120px', render: (value) => <Badge variant={value ? 'success' : 'danger'}>{value ? 'Active' : 'Inactive'}</Badge> },
+  ];
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Countries Database</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: '15px' }} />
-            <span>{visibleCount} on this page of {totalCount} Countries</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right">
-          <button type="button" onClick={params.onOpenCreate}
-            style={{ cursor: 'pointer' }} className="submit-btn">
-            Create Country
-          </button>
-          
-          <button 
-            className="submit-btn" 
-            onClick={params.onRefresh}
-            style={{ marginLeft: '10px', backgroundColor: '#64748b' }}
-            disabled={params.loading}
-          >
-            {params.loading ? 'Refreshing...' : '🔄 Refresh'}
-          </button>
-
-          <div className="table-search">
-            <input
-              type="text"
-              placeholder="Search countries..."
-              value={params.query}
-              onChange={(e) => params.setQuery(e.target.value)}
-            />
+    <div className="p-0">
+      <TableContainer
+        title="Countries Database"
+        stats={
+          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
+            <ImStatsBars className="h-4 w-4" />
+            <span className="text-sm font-semibold">{params.countries.length} on this page of {params.pagination.totalElements} Countries</span>
           </div>
+        }
+        actions={
+          <>
+            <SearchInput value={params.query} onChange={params.setQuery} placeholder="Search countries..." />
+            <RefreshButton onClick={params.onRefresh} />
+            <CreateButton onClick={params.onOpenCreate}>Create Country</CreateButton>
+          </>
+        }
+      >
+        <div className="mb-4 flex gap-2">
+          <button onClick={() => params.setFilterStatus("all")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "all" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>All</button>
+          <button onClick={() => params.setFilterStatus("active")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "active" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>Active</button>
+          <button onClick={() => params.setFilterStatus("inactive")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "inactive" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>Inactive</button>
         </div>
-      </div>
-
-      {/* Filter Tabs */}
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 5px' }}>
-        <button 
-          onClick={() => params.setFilterStatus("all")}
-          className={params.filterStatus === "all" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
-        >
-          All
-        </button>
-        <button 
-          onClick={() => params.setFilterStatus("active")}
-          className={params.filterStatus === "active" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
-        >
-          Active
-        </button>
-        <button 
-          onClick={() => params.setFilterStatus("inactive")}
-          className={params.filterStatus === "inactive" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
-        >
-          Inactive
-        </button>
-      </div>
-
-      {params.loading && (
-        <div style={{ textAlign: 'center', padding: '10px', color: '#64748b' }}>
-          Refreshing data...
-        </div>
-      )}
-
-      <table className="table" data-pagination-mode="server">
-        <thead>
-          <tr className="th-row">
-            <th onClick={() => handleSortClick("isoCode2")} className="round-top-left-corner">
-              ISO 2 <SortIcon field="isoCode2" />
-            </th>
-            <th onClick={() => handleSortClick("isoCode3")}>
-              ISO 3 <SortIcon field="isoCode3" />
-            </th>
-            <th onClick={() => handleSortClick("countryName")}>
-              Country Name <SortIcon field="countryName" />
-            </th>
-            <th onClick={() => handleSortClick("nationalityName")}>
-              Nationality <SortIcon field="nationalityName" />
-            </th>
-            <th onClick={() => handleSortClick("isActive")}>
-              Status <SortIcon field="isActive" />
-            </th>
-            <th className="round-top-right-corner">
-              Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.isoCode2}</strong></td>
-              <td>{row.isoCode3 || "-"}</td>
-              <td>{row.countryName}</td>
-              <td>{row.nationalityName || "-"}</td>
-              <td>
-                <span className={row.isActive ? "is-active" : 'is-deactive'}>
-                  {row.isActive ? "Active" : "Inactive"}
-                </span>
-              </td>
-              <td>
-                <div className="actions-column">
-                  <span 
-                    className="action-button" 
-                    title="delete"
-                    onClick={() => params.onDelete(row.id)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <RiDeleteBin5Line />
-                  </span>
-                  <span className="action-button" title="edit" onClick={() => params.onEdit(row)} style={{ cursor: 'pointer' }}>
-                    <HiOutlinePencilSquare />
-                  </span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && !params.loading && (
-            <tr>
-              <td colSpan={6} className="no-results">
-                No results found
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+        <DataTable
+          data={params.countries}
+          columns={columns}
+          rowKey="id"
+          loading={params.loading}
+          onEdit={params.onEdit}
+          onDelete={(row) => params.onDelete(row.id)}
+          emptyMessage="No countries found"
+        />
+        <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+      </TableContainer>
     </div>
   );
 }

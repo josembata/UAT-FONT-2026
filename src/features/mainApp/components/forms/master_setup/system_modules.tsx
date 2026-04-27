@@ -1,14 +1,11 @@
 import { useState, useEffect } from "react";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import "../table.css";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
 import useSystemModules from "../../../hooks/master_setup/useSystemModules";
 import type { SystemModule, CreateModuleDTO } from "../../../hooks/master_setup/useSystemModules";
-import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { DataTable, TableContainer, SearchInput, Pagination, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 
 interface FormProps {
   params: {
@@ -145,139 +142,80 @@ export default function SystemModulesForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof SystemModule>("moduleName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const columns: Column<SystemModule>[] = [
+    {
+      key: 'moduleCode',
+      label: 'Code',
+      sortable: true,
+      width: '150px',
+      render: (value) => <span className="font-semibold text-gray-900">{value}</span>,
+    },
+    {
+      key: 'moduleName',
+      label: 'Name',
+      sortable: true,
+    },
+    {
+      key: 'description',
+      label: 'Description',
+      sortable: true,
+      render: (value) => {
+        if (!value) return '-';
+        return value.length > 50 ? `${value.substring(0, 50)}...` : value;
+      },
+    },
+  ];
 
-  const handleSortClick = (field: keyof SystemModule) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: keyof SystemModule }) => {
-    if (sortField !== field)
-      return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc"
-      ? <FaArrowUpLong style={{ marginLeft: 5 }} />
-      : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
-
-  const filteredData = params.modules;
-
-  const totalCount = params.pagination.totalElements;
-  const visibleCount = filteredData.length;
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = a[sortField];
-    const bValue = b[sortField];
-
-    if (typeof aValue === "string" && typeof bValue === "string") {
-      return sortDirection === "asc"
-        ? aValue.localeCompare(bValue)
-        : bValue.localeCompare(aValue);
-    }
-    return 0;
-  });
-
-  const truncateText = (text: string | null, maxLength: number = 50) => {
-    if (!text) return "-";
-    return text.length > maxLength ? text.substring(0, maxLength) + "..." : text;
-  };
+  const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>System Modules</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} on this page of {totalCount} Modules</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right">
-          <button onClick={params.onOpenCreate} className="submit-btn" type="button">
-            Create Module
-          </button>
-          
-          <button 
-            className="submit-btn" 
-            onClick={params.onRefresh}
-            style={{ marginLeft: '10px', backgroundColor: '#64748b' }}
-            disabled={params.loading}
-          >
-            {params.loading ? 'Refreshing...' : '🔄 Refresh'}
-          </button>
-
-          <div className="table-search">
-            <input
-              type="text"
-              placeholder="Search modules..."
-              value={params.query}
-              onChange={(e) => params.setQuery(e.target.value)}
-            />
+    <div className="p-0">
+      <TableContainer
+        title="System Modules"
+        stats={
+          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
+            <ImStatsBars className="h-4 w-4" />
+            <span className="text-sm font-semibold">
+              {params.modules.length} on this page of {params.pagination.totalElements} Modules
+            </span>
           </div>
-        </div>
-      </div>
+        }
+        actions={
+          <>
+            <SearchInput
+              value={params.query}
+              onChange={params.setQuery}
+              placeholder="Search modules..."
+            />
+            <RefreshButton
+              onClick={params.onRefresh}
+              loading={params.loading}
+            />
+            <CreateButton onClick={params.onOpenCreate}>
+              Create Module
+            </CreateButton>
+          </>
+        }
+      >
+        <DataTable
+          data={params.modules}
+          columns={columns}
+          rowKey="id"
+          loading={params.loading}
+          onEdit={params.onEdit}
+          onDelete={(row) => params.onDelete(row.id)}
+          emptyMessage="No modules found"
+        />
 
-      {params.loading && (
-        <div style={{ textAlign: 'center', padding: '10px', color: '#64748b' }}>
-          Refreshing data...
-        </div>
-      )}
-
-      <table className="table" data-pagination-mode="server">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("moduleCode")}>
-              Code <SortIcon field="moduleCode" />
-            </th>
-            <th onClick={() => handleSortClick("moduleName")}>
-              Name <SortIcon field="moduleName" />
-            </th>
-            <th onClick={() => handleSortClick("description")}>
-              Description <SortIcon field="description" />
-            </th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.moduleCode}</strong></td>
-              <td>{row.moduleName}</td>
-              <td title={row.description || undefined}>{truncateText(row.description, 60)}</td>
-              <td>
-                <div className="actions-column">
-                  <span 
-                    className="action-button" 
-                    title="Delete"
-                    onClick={() => params.onDelete(row.id)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <RiDeleteBin5Line />
-                  </span>
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: 'pointer' }}>
-                    <HiOutlinePencilSquare />
-                  </span>
-                </div>
-              </td>
-            </tr>
-          ))}
-
-          {sortedData.length === 0 && !params.loading && (
-            <tr>
-              <td colSpan={4} className="no-results">No results found</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+        <Pagination
+          currentPage={params.pagination.page + 1}
+          totalPages={totalPages}
+          pageSize={params.pagination.size}
+          totalItems={params.pagination.totalElements}
+          onPageChange={(page) => params.onPageChange(page - 1)}
+          onPageSizeChange={params.onPageSizeChange}
+        />
+      </TableContainer>
     </div>
   );
 }

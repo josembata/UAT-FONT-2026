@@ -273,6 +273,9 @@ export default function SideNavContents({ params }: Props) {
             return;
         }
 
+        // Always set active state for clicked submenu
+        params.setSubCurrentMenu(subMenuItem);
+
         if (section.groups) {
             const group = section.groups.find((entry) => entry.label === subMenuItem);
             const childItems = group?.items ?? [];
@@ -297,7 +300,6 @@ export default function SideNavContents({ params }: Props) {
 
         navigate(`/main-app/${mainMenu}/${directItem.routeSegment}`);
         params.setMiniSubCurrentMenu(directItem.label);
-        params.setSubCurrentMenu(directItem.label);
     };
 
     const handleMiniSubClick = (item: MenuLeaf, mainMenu: string, subMenu: string) => {
@@ -309,102 +311,78 @@ export default function SideNavContents({ params }: Props) {
 
     const renderSubMenu = (section: MenuSection) => (
         <div
-            style={{
-                width: "100%",
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-                justifyContent: "center",
-                padding: "0px 0px 0px 15px",
-                textTransform: "capitalize",
-                maxHeight: activeMenu === section.key && showSubMenu ? "1200px" : "0px",
-                opacity: activeMenu === section.key && showSubMenu ? 1 : 0,
-                transform: activeMenu === section.key && showSubMenu ? "translateX(0)" : "translateX(-10px)",
-                transition: "opacity 0.3s ease, transform 0.3s ease, max-height 0.3s ease",
-                overflow: "hidden",
-            }}
+            className={`
+                flex w-full flex-col gap-0.5 overflow-hidden pl-4 capitalize transition-all duration-300 ease-in-out
+                ${activeMenu === section.key && showSubMenu ? 'max-h-[1200px] opacity-100 translate-x-0' : 'max-h-0 opacity-0 -translate-x-2'}
+            `}
         >
             {section.groups?.map((group) => {
                 const isExpanded = expandedSubMenu === group.label;
 
+                const isActiveGroup = params.subCurrentMenu === group.label;
+
                 return (
-                    <div key={group.label} style={{ display: "flex", flexDirection: "column" }}>
-                        <span
-                            style={{
-                                fontSize: "14px",
-                                display: "flex",
-                                gap: "7px",
-                                alignItems: "center",
-                                flexWrap: "wrap",
-                                cursor: "pointer",
-                                color: isExpanded ? "#FFE079" : "inherit",
-                            }}
+                    <div key={group.label} className="flex flex-col">
+                        <button
                             onClick={() => handleSubMenuClick(group.label, section.key)}
+                            className={`
+                                group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200
+                                ${isActiveGroup 
+                                    ? 'text-purple-600' 
+                                    : 'text-slate-600 hover:text-purple-600'}
+                            `}
                         >
-                            <CiSquarePlus />
-                            <span style={{ flex: 1 }}>{group.label}</span>
+                            <CiSquarePlus className="h-4 w-4 flex-shrink-0 transition-transform group-hover:scale-110" />
+                            <span className="flex-1 text-left">{group.label}</span>
                             <MdKeyboardArrowRight
-                                style={{
-                                    transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)",
-                                    transition: "transform 0.2s ease",
-                                    fontSize: "16px",
-                                }}
+                                className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
                             />
-                        </span>
+                        </button>
 
                         {isExpanded && (
-                            <div
-                                style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: "6px",
-                                    padding: "8px 0px 4px 25px",
-                                    maxHeight: `${miniSubItems.length * 35}px`,
-                                    opacity: 1,
-                                    transition: "opacity 0.2s ease, max-height 0.3s ease",
-                                    overflow: "hidden",
-                                }}
-                            >
-                                {miniSubItems.map((item) => (
-                                    <span
-                                        key={item.label}
-                                        style={{
-                                            fontSize: "13px",
-                                            display: "flex",
-                                            gap: "6px",
-                                            alignItems: "center",
-                                            cursor: "pointer",
-                                            color: "#d1d5db",
-                                        }}
-                                        onClick={() => handleMiniSubClick(item, section.key, group.label)}
-                                    >
-                                        <span style={{ fontSize: "8px" }}>●</span>
-                                        {item.label}
-                                    </span>
-                                ))}
+                            <div className="flex flex-col gap-1 overflow-hidden pl-6 pt-1.5 transition-all duration-200">
+                                {miniSubItems.map((item) => {
+                                    const isActiveMiniSub = params.miniSubCurrentMenu === item.label;
+                                    return (
+                                        <button
+                                            key={item.label}
+                                            onClick={() => handleMiniSubClick(item, section.key, group.label)}
+                                            className={`
+                                                group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-all
+                                                ${isActiveMiniSub 
+                                                    ? 'text-purple-600 font-semibold pl-3' 
+                                                    : 'text-slate-600 hover:text-purple-600 hover:pl-3'}
+                                            `}
+                                        >
+                                            <span className={`text-[8px] ${isActiveMiniSub ? 'text-purple-600' : 'text-purple-400'}`}>●</span>
+                                            <span>{item.label}</span>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
                 );
             })}
 
-            {section.items?.map((item) => (
-                <span
-                    key={item.label}
-                    style={{
-                        fontSize: "14px",
-                        display: "flex",
-                        gap: "7px",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        cursor: "pointer",
-                    }}
-                    onClick={() => handleSubMenuClick(item.label, section.key)}
-                >
-                    <CiSquarePlus />
-                    <span style={{ flex: 1 }}>{item.label}</span>
-                </span>
-            ))}
+            {section.items?.map((item) => {
+                const isActiveItem = params.subCurrentMenu === item.label;
+                return (
+                    <button
+                        key={item.label}
+                        onClick={() => handleSubMenuClick(item.label, section.key)}
+                        className={`
+                            group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all
+                            ${isActiveItem 
+                                ? 'text-purple-600' 
+                                : 'text-slate-600 hover:text-purple-600'}
+                        `}
+                    >
+                        <CiSquarePlus className="h-4 w-4 flex-shrink-0 transition-transform group-hover:scale-110" />
+                        <span className="flex-1 text-left">{item.label}</span>
+                    </button>
+                );
+            })}
         </div>
     );
 
@@ -427,48 +405,59 @@ export default function SideNavContents({ params }: Props) {
     };
 
     return (
-        <div style={{ display: "flex", gap: "10px", flexDirection: "column" }}>
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    marginBottom: "30px",
-                }}
-            >
-                <img src={companyLogo} width={"270px"} height={"80px"} alt="Company Logo" />
+        <div className="flex flex-col gap-2">
+            {/* Logo */}
+            <div className="mb-6 flex items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 via-pink-600 to-purple-700 p-5 shadow-xl shadow-purple-500/50 pulse-glow">
+                <img src={companyLogo} className="h-16 w-auto drop-shadow-2xl" alt="Company Logo" />
             </div>
 
-            <div
-                style={{ cursor: "pointer", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}
+            {/* Dashboard Link */}
+            <button
                 onClick={() => {
                     navigate("/main-app/dashboard");
                     params.setCurrentMenu("dashboard");
                     params.setSubCurrentMenu("dashboard");
                     params.setMiniSubCurrentMenu("dashboard");
                 }}
-                className={params.currentMenu === "dashboard" ? "sColor" : "lColor1"}
+                className={`
+                    group flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300
+                    ${params.currentMenu === "dashboard" 
+                        ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50 scale-105' 
+                        : 'text-slate-700 hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50 hover:text-purple-700 hover:shadow-md hover:scale-105'}
+                `}
             >
-                <HiHome style={{ fontSize: 15, position: "relative", top: 2 }} />
-                <span style={{ fontSize: "15px" }}>Dashboard</span>
-            </div>
-            <section className="sColor" style={{ marginBottom: "20px" }}></section>
+                <HiHome className="h-5 w-5 transition-transform group-hover:scale-110" />
+                <span>Dashboard</span>
+            </button>
 
-            {!accessLoaded ? null : visibleSections.map((section) => (
-                <div key={section.key}>
-                    <div
-                        style={{ cursor: "pointer", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}
-                        onClick={() => handleMenuClick(section)}
-                        className={params.currentMenu === section.key ? "sColor" : "lColor1"}
-                    >
-                        {section.icon}
-                        <span style={{ fontSize: "15px" }}>{section.label}</span>
-                    </div>
-                    <section className="sColor" style={{ marginBottom: "20px" }}>
-                        {renderSubMenu(section)}
-                    </section>
+            <div className="my-3 h-px bg-gradient-to-r from-transparent via-purple-300 to-transparent"></div>
+
+            {/* Navigation Sections */}
+            {!accessLoaded ? (
+                <div className="flex items-center justify-center py-12">
+                    <div className="h-8 w-8 animate-spin rounded-full border-3 border-purple-200 border-t-purple-600 shadow-lg"></div>
                 </div>
-            ))}
+            ) : (
+                visibleSections.map((section) => (
+                    <div key={section.key} className="mb-0">
+                        <button
+                            onClick={() => handleMenuClick(section)}
+                            className={`
+                                group flex w-full cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300
+                                ${params.currentMenu === section.key 
+                                    ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50 scale-105' 
+                                    : 'text-slate-700 hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50 hover:text-purple-700 hover:shadow-md hover:scale-105'}
+                            `}
+                        >
+                            <span className="transition-transform group-hover:scale-110">{section.icon}</span>
+                            <span className="flex-1 text-left">{section.label}</span>
+                        </button>
+                        <div className="mt-1">
+                            {renderSubMenu(section)}
+                        </div>
+                    </div>
+                ))
+            )}
         </div>
     );
 }

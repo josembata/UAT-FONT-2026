@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import useFunds from "../../../hooks/funds/useFunds";
 import useCurrencies from "../../../hooks/master_setup/useCurrencies";
 import useFundShareClasses, { type FundShareClass, type SaveFundShareClassDTO } from "../../../hooks/funds/useFundShareClasses";
 import useShareClassNavs from "../../../hooks/transactions/useShareClassNavs";
-import "../table.css";
-
 const initialShareClassForm = {
   id: "",
   fundId: "",
@@ -179,7 +179,7 @@ export default function FundShareClassesForm() {
 
   return (
     <div style={{ display: "grid", gap: 20 }}>
-      <div className="table-container" style={{ display: "grid", gap: 16 }}>
+      <div className="p-0" style={{ display: "grid", gap: 16 }}>
         <div className="top-sub-container-left" style={{ alignItems: "flex-start" }}>
           <div>
             <h2 className="heading"><span>Share Classes</span><span className="gradient-line"></span></h2>
@@ -243,7 +243,7 @@ export default function FundShareClassesForm() {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 20 }}>
-        <div className="table-container">
+        <div className="p-0">
           <table className="table">
             <thead>
               <tr className="th-row">

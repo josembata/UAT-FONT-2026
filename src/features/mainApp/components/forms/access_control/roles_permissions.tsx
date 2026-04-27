@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
 import { FaArrowDownLong, FaArrowUpLong, FaPlus } from "react-icons/fa6";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
-import "../table.css";
 import useRoles from "../../../hooks/access_control/useRoles";
 import usePermissions from "../../../hooks/access_control/usePermissions";
 import useRolePermissions, { type RolePermission, type SaveRolePermissionDTO } from "../../../hooks/access_control/useRolePermissions";
@@ -196,7 +195,7 @@ function Data({ params }: DataProps) {
   ].filter(Boolean).join("") || "-";
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       <div className="top-sub-container-left">
         <h2 className="heading">
           <span>Role Permissions</span>

@@ -1,13 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
-import "../table.css";
 import useRiskCategories from "../../../hooks/investor_config/useRiskCategories";
 import type { RiskCategory, CreateRiskCategoryDTO } from "../../../hooks/investor_config/useRiskCategories";
 import { api } from "../../../../../config/api";
+import { DataTable, TableContainer, SearchInput, Pagination, type Column } from "../DataTable";
+import { CreateButton } from "../CreateButton";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: RiskCategory[]; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; onDelete: (id: number) => Promise<void>; onEdit: (item: RiskCategory) => void } }
@@ -24,13 +22,28 @@ export default function RiskCategoriesForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof RiskCategory>("riskName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
-  const SortIcon = ({ field }: { field: keyof RiskCategory }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  const filtered = params.rows.filter((r) => [r.riskCode, r.riskName, String(r.riskRank ?? ""), r.description || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase()));
-  const sorted = [...filtered].sort((a, b) => { const av = String(a[sortField] ?? ""); const bv = String(b[sortField] ?? ""); return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av); });
-  return <div className="table-container"><div className="top-sub-container-left"><h2 className="heading"><span>Risk Categories</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {params.rows.length} Categories</span></span></h2><div className="top-sub-container-right"><Button params={{ form: params.form, setForm: params.setForm }} /><div className="table-search"><input type="text" placeholder="Search risk categories..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div></div></div><table className="table"><thead><tr className="th-row"><th className="round-top-left-corner" onClick={() => { setSortField("riskCode"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Code <SortIcon field="riskCode" /></th><th onClick={() => { setSortField("riskName"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Name <SortIcon field="riskName" /></th><th onClick={() => { setSortField("riskRank"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Rank <SortIcon field="riskRank" /></th><th onClick={() => { setSortField("description"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Description <SortIcon field="description" /></th><th className="round-top-right-corner">Actions</th></tr></thead><tbody>{sorted.map((row) => <tr key={row.id} className="td-row"><td><strong>{row.riskCode}</strong></td><td>{row.riskName}</td><td>{row.riskRank ?? "-"}</td><td>{row.description || "-"}</td><td><div className="actions-column"><span className="action-button" title="Edit" onClick={() => params.onEdit(row)}><HiOutlinePencilSquare /></span><span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span></div></td></tr>)}{sorted.length === 0 && <tr><td colSpan={5} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>}</tbody></table></div>;
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const filtered = useMemo(() => params.rows.filter((r) => [r.riskCode, r.riskName, String(r.riskRank ?? ""), r.description || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase())), [params.rows, searchTerm]);
+  const paginatedData = useMemo(() => { const start = (currentPage - 1) * pageSize; return filtered.slice(start, start + pageSize); }, [filtered, currentPage, pageSize]);
+  const totalPages = Math.ceil(filtered.length / pageSize);
+
+  const columns: Column<RiskCategory>[] = [
+    { key: 'riskCode', label: 'Code', sortable: true, width: '120px', render: (value) => <span className="font-semibold text-gray-900">{value}</span> },
+    { key: 'riskName', label: 'Name', sortable: true },
+    { key: 'riskRank', label: 'Rank', sortable: true, width: '100px', render: (value) => value ?? '-' },
+    { key: 'description', label: 'Description', sortable: true, render: (value) => value || '-' },
+  ];
+  return (
+    <div className="p-0">
+      <TableContainer title="Risk Categories" stats={<div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white"><ImStatsBars className="h-4 w-4" /><span className="text-sm font-semibold">{filtered.length} of {params.rows.length} Categories</span></div>} actions={<><SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search risk categories..." /><CreateButton onClick={() => params.setForm(true)}>New Category</CreateButton></>}>
+        <DataTable data={paginatedData} columns={columns} rowKey="id" loading={params.loading} onEdit={params.onEdit} onDelete={(row) => params.onDelete(row.id)} emptyMessage="No categories found" />
+        <Pagination currentPage={currentPage} totalPages={totalPages} pageSize={pageSize} totalItems={filtered.length} onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} />
+      </TableContainer>
+    </div>
+  );
 }
 
 interface FormExtendedProps extends FormProps { onCreate: (data: CreateRiskCategoryDTO) => Promise<RiskCategory>; editingItem?: RiskCategory | null; onUpdate?: (id: number, data: CreateRiskCategoryDTO) => Promise<RiskCategory>; onCloseForm?: () => void }
@@ -46,6 +59,5 @@ function Form({ params, onCreate, editingItem, onUpdate, onCloseForm }: FormExte
   return <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}><form className="form" onSubmit={(e) => e.preventDefault()}><h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingItem ? "Edit Risk Category" : "Add Risk Category"}</h3><div className="formRow"><label className="label">Code *</label><input name="riskCode" value={formData.riskCode} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.riskCode && <span className="error">{errors.riskCode}</span>}</div><div className="formRow"><button type="button" className="submit" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "Generating..." : "Generate Code"}</button></div><div className="formRow"><label className="label">Name *</label><input name="riskName" value={formData.riskName} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.riskName && <span className="error">{errors.riskName}</span>}</div><div className="formRow"><label className="label">Rank</label><input name="riskRank" type="number" min="1" value={formData.riskRank} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.riskRank && <span className="error">{errors.riskRank}</span>}</div><div className="formRow"><label className="label">Description</label><textarea name="description" value={formData.description} onChange={handleChange} className="input dbColor" rows={3} /></div>{errors.submit && <span className="error">{errors.submit}</span>}<div className="formRowSubmit"><button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "Saving..." : editingItem ? "Update Category" : "Save Category"}</button><button type="button" className="submit lColor1 cancel-button" onClick={() => { params.setForm(false); onCloseForm?.(); }} disabled={isSubmitting}>Cancel</button></div></form><div onClick={() => { params.setForm(false); onCloseForm?.(); }}><Overlay /></div></section>;
 }
 
-function Button({ params }: FormProps) { return <button onClick={() => params.setForm(true)} className="submit-btn">New Category</button>; }
 const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
 const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

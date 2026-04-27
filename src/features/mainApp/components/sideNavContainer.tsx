@@ -6,24 +6,18 @@ interface Props{
     children: ReactNode,
 }
 export default function SideNavContainer({children, navMenu, windowWidth} : Props){
-
-    console.log(windowWidth)
-
     return(
-        <div className="pbColor" style={{
-            height:'100vh', 
-            width: navMenu ? '230px' : '0px', 
-            // minWidth: windowWidth > 720 ? "230px" : "80%",
-            overflow: navMenu ? 'auto' : 'hidden',
-            padding: navMenu ? '20px 10px' : '0px', 
-            display:'flex', 
-            zIndex: windowWidth > 720 ? 1 : 2, 
-            flexDirection:'column', 
-            transition:'all ease-out',
-            boxShadow:'1px 2px 20px black',
-        }}
+        <aside 
+            className={`
+                h-screen flex-col border-r border-white/20 bg-white/90 backdrop-blur-xl transition-all duration-300 ease-out
+                ${navMenu ? 'flex w-72 p-5' : 'w-0 overflow-hidden p-0'}
+                ${windowWidth > 720 ? 'z-10 shadow-xl shadow-purple-500/10' : 'z-20 shadow-2xl shadow-purple-500/30'}
+            `}
+            style={{
+                overflow: navMenu ? 'auto' : 'hidden'
+            }}
         >
             {children}
-        </div>
+        </aside>
     )
 }

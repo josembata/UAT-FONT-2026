@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
 import { FaFlagCheckered, FaPauseCircle, FaPlayCircle, FaProjectDiagram, FaSkullCrossbones, FaStopCircle } from "react-icons/fa";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
-import "../table.css";
 import useFunds from "../../../hooks/funds/useFunds";
 import type { Fund, CreateFundDTO, FundLifecycleAction, FundLifecycleEvent } from "../../../hooks/funds/useFunds";
 import useCurrencies from "../../../hooks/master_setup/useCurrencies";
@@ -140,7 +138,7 @@ function Data({ params }: DataProps) {
   const activeCount = params.funds.filter((f) => f.fundStatus === "ACTIVE").length;
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       <div className="top-sub-container-left">
         <h2 className="heading">
           <span>Funds Database</span>

@@ -5,7 +5,6 @@ import { IoSettingsOutline, IoSparklesOutline } from "react-icons/io5";
 import { BsPatchQuestion } from "react-icons/bs";
 import { FiChevronDown, FiLogOut, FiUser } from "react-icons/fi";
 import { AuthContextProvider } from "../../../stores/authContext";
-import "./header.css";
 
 interface Props {
     navMenu: boolean,
@@ -82,88 +81,124 @@ export default function Header({ navMenu, setNavMenu, windowWidth: _windowWidth,
     };
 
     return (
-        <>
-            <header className="main-header-shell">
-                <div className="main-header-left">
-                    <button className="main-header-menu-btn" type="button" onClick={() => setNavMenu(!navMenu)}>
-                        {
-                            navMenu ? <HiBars3BottomLeft/> : <HiBars3BottomRight/>
-                        }
+        <header className="sticky top-0 z-50 w-full border-b border-white/20 bg-white/80 backdrop-blur-xl shadow-lg shadow-purple-500/10">
+            <div className="flex h-16 items-center justify-between px-4 md:px-6">
+                {/* Left Section */}
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => setNavMenu(!navMenu)}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50 transition-all hover:shadow-xl hover:shadow-purple-500/60 hover:scale-105 active:scale-95"
+                    >
+                        {navMenu ? <HiBars3BottomLeft className="h-5 w-5" /> : <HiBars3BottomRight className="h-5 w-5" />}
                     </button>
 
                     <button
                         type="button"
-                        className="main-header-brand"
                         onClick={() => {
                             navigate('/main-app/dashboard');
                             setCurrentMenu('dashboard');
                             setSubCurrentMenu('dashboard');
                         }}
+                        className="hidden flex-col items-start text-left sm:flex"
                     >
-                        <span className="main-header-brand-kicker">Alpha halal Fund</span>
-                        <span className="main-header-brand-title">Management System</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-purple-600">Alpha Halal Fund</span>
+                        <span className="gradient-text text-lg font-extrabold leading-tight">Management System</span>
                     </button>
                 </div>
-                
-                <div className="main-header-right">
-                    <button type="button" className="main-header-icon-btn" title="Help Center" aria-label="Help Center">
-                        <BsPatchQuestion />
+
+                {/* Right Section */}
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        title="Help Center"
+                        className="hidden h-10 w-10 items-center justify-center rounded-xl bg-white/50 text-purple-600 backdrop-blur-sm transition-all hover:bg-white hover:shadow-lg hover:scale-105 md:inline-flex"
+                    >
+                        <BsPatchQuestion className="h-5 w-5" />
                     </button>
-                    <button type="button" className="main-header-icon-btn" title="Settings" aria-label="Settings" onClick={handleSettingsClick}>
-                        <IoSettingsOutline />
+                    <button
+                        type="button"
+                        title="Settings"
+                        onClick={handleSettingsClick}
+                        className="hidden h-10 w-10 items-center justify-center rounded-xl bg-white/50 text-purple-600 backdrop-blur-sm transition-all hover:bg-white hover:shadow-lg hover:scale-105 md:inline-flex"
+                    >
+                        <IoSettingsOutline className="h-5 w-5" />
                     </button>
-                    <button type="button" className="main-header-icon-btn" title="Highlights" aria-label="Highlights">
-                        <IoSparklesOutline />
+                    <button
+                        type="button"
+                        title="Highlights"
+                        className="hidden h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-yellow-400 to-orange-500 text-white shadow-lg shadow-orange-500/50 transition-all hover:shadow-xl hover:scale-105 md:inline-flex"
+                    >
+                        <IoSparklesOutline className="h-5 w-5" />
                     </button>
-                    
-                    <div ref={menuRef} className="main-header-user-wrap">
-                        <button type="button" className="main-header-user-trigger" onClick={() => setMenu(!menu)}>
-                            <span className="main-header-avatar sbColor">{initials}</span>
-                            <span className="main-header-user-meta">
-                                <strong>{displayName}</strong>
-                                <small>{role}</small>
-                            </span>
-                            <span className={`main-header-chevron ${menu ? "open" : ""}`}>
-                                <FiChevronDown />
-                            </span>
+
+                    {/* User Menu */}
+                    <div ref={menuRef} className="relative">
+                        <button
+                            type="button"
+                            onClick={() => setMenu(!menu)}
+                            className="flex items-center gap-2 rounded-full bg-white/90 py-1 pl-1 pr-3 shadow-lg shadow-purple-500/20 backdrop-blur-sm ring-1 ring-white/50 transition-all hover:shadow-xl hover:shadow-purple-500/30"
+                        >
+                            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 via-pink-500 to-orange-500 text-xs font-bold text-white shadow-lg">
+                                {initials}
+                            </div>
+                            <div className="hidden flex-col items-start text-left sm:flex">
+                                <span className="text-sm font-bold text-slate-900">{displayName}</span>
+                                <span className="text-xs font-medium text-purple-600">{role}</span>
+                            </div>
+                            <FiChevronDown className={`h-4 w-4 text-purple-600 transition-transform ${menu ? 'rotate-180' : ''}`} />
                         </button>
-                        
+
                         {menu && (
-                            <div className="main-header-user-dropdown">
-                                <div className="main-header-user-top">
-                                    <strong>{displayName}</strong>
-                                    <span>{email}</span>
+                            <div className="absolute right-0 top-12 w-64 animate-in fade-in slide-in-from-top-2 rounded-2xl border border-white/50 bg-white/95 p-2 shadow-2xl shadow-purple-500/20 backdrop-blur-xl">
+                                <div className="border-b border-purple-100 px-3 py-3">
+                                    <p className="text-sm font-bold text-slate-900">{displayName}</p>
+                                    <p className="text-xs font-medium text-purple-600">{email}</p>
                                 </div>
-                                <button type="button" className="main-header-user-action" onClick={handleProfileClick}>
-                                    <FiUser />
-                                    <span>Profile</span>
-                                </button>
-                                <button type="button" className="main-header-user-action" onClick={handleSettingsClick}>
-                                    <IoSettingsOutline />
-                                    <span>Settings</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    className="main-header-user-action"
-                                    onClick={() => {
-                                        navigate('/main-app/dashboard');
-                                        setCurrentMenu('dashboard');
-                                        setSubCurrentMenu('dashboard');
-                                        setMenu(false);
-                                    }}
-                                >
-                                    <IoSparklesOutline />
-                                    <span>Dashboard</span>
-                                </button>
-                                <button type="button" className="main-header-user-action danger" onClick={() => void handleLogout()}>
-                                    <FiLogOut />
-                                    <span>Logout</span>
-                                </button>
+                                <div className="py-1">
+                                    <button
+                                        type="button"
+                                        onClick={handleProfileClick}
+                                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition-all hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50 hover:text-purple-700 hover:shadow-sm"
+                                    >
+                                        <FiUser className="h-4 w-4" />
+                                        <span>Profile</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleSettingsClick}
+                                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition-all hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50 hover:text-purple-700 hover:shadow-sm"
+                                    >
+                                        <IoSettingsOutline className="h-4 w-4" />
+                                        <span>Settings</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            navigate('/main-app/dashboard');
+                                            setCurrentMenu('dashboard');
+                                            setSubCurrentMenu('dashboard');
+                                            setMenu(false);
+                                        }}
+                                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition-all hover:bg-gradient-to-r hover:from-yellow-50 hover:to-orange-50 hover:text-orange-700 hover:shadow-sm"
+                                    >
+                                        <IoSparklesOutline className="h-4 w-4" />
+                                        <span>Dashboard</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleLogout()}
+                                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 transition-all hover:bg-gradient-to-r hover:from-red-50 hover:to-pink-50 hover:shadow-sm"
+                                    >
+                                        <FiLogOut className="h-4 w-4" />
+                                        <span>Logout</span>
+                                    </button>
+                                </div>
                             </div>
                         )}
                     </div>
                 </div>
-            </header>
-        </>
+            </div>
+        </header>
     );
 }

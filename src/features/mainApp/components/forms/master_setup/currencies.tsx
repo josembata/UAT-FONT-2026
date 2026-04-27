@@ -1,14 +1,12 @@
 import { useState, useEffect } from "react";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import "../table.css";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
 import useCurrencies from "../../../hooks/master_setup/useCurrencies";
 import type { Currency, CreateCurrencyDTO } from "../../../hooks/master_setup/useCurrencies";
 import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { DataTable, TableContainer, SearchInput, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 
 interface FormProps {
   params: {
@@ -150,183 +148,48 @@ export default function CurrenciesForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof Currency>("currencyName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-
-  const handleSortClick = (field: keyof Currency) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: keyof Currency }) => {
-    if (sortField !== field)
-      return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc"
-      ? <FaArrowUpLong style={{ marginLeft: 5 }} />
-      : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
-
-  const filteredData = params.currencies;
-
-  const totalCount = params.pagination.totalElements;
-  const visibleCount = filteredData.length;
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = a[sortField];
-    const bValue = b[sortField];
-
-    if (typeof aValue === "string" && typeof bValue === "string") {
-      return sortDirection === "asc"
-        ? aValue.localeCompare(bValue)
-        : bValue.localeCompare(aValue);
-    }
-
-    if (typeof aValue === "number" && typeof bValue === "number") {
-      return sortDirection === "asc"
-        ? aValue - bValue
-        : bValue - aValue;
-    }
-
-    if (typeof aValue === "boolean" && typeof bValue === "boolean") {
-      return sortDirection === "asc"
-        ? Number(aValue) - Number(bValue)
-        : Number(bValue) - Number(aValue);
-    }
-
-    return 0;
-  });
+  const columns: Column<Currency>[] = [
+    { key: 'currencyCode', label: 'Code', sortable: true, width: '100px', render: (value) => <span className="font-semibold text-gray-900">{value}</span> },
+    { key: 'currencyName', label: 'Name', sortable: true },
+    { key: 'symbol', label: 'Symbol', sortable: true, width: '100px' },
+    { key: 'decimalPlaces', label: 'Decimals', sortable: true, width: '100px' },
+    { key: 'isActive', label: 'Status', sortable: true, width: '120px', render: (value) => <Badge variant={value ? 'success' : 'danger'}>{value ? 'Active' : 'Inactive'}</Badge> },
+  ];
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Currencies Database</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} on this page of {totalCount} Currencies</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right">
-          <button onClick={params.onOpenCreate} className="submit-btn" type="button">
-            Create Currency
-          </button>
-          
-          <button 
-            className="submit-btn" 
-            onClick={params.onRefresh}
-            style={{ marginLeft: '10px', backgroundColor: '#64748b' }}
-            disabled={params.loading}
-          >
-            {params.loading ? 'Refreshing...' : '🔄 Refresh'}
-          </button>
-
-          <div className="table-search">
-            <input
-              type="text"
-              placeholder="Search currencies..."
-              value={params.query}
-              onChange={(e) => params.setQuery(e.target.value)}
-            />
+    <div className="p-0">
+      <TableContainer
+        title="Currencies Database"
+        stats={
+          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
+            <ImStatsBars className="h-4 w-4" />
+            <span className="text-sm font-semibold">{params.currencies.length} on this page of {params.pagination.totalElements} Currencies</span>
           </div>
+        }
+        actions={
+          <>
+            <SearchInput value={params.query} onChange={params.setQuery} placeholder="Search currencies..." />
+            <RefreshButton onClick={params.onRefresh} />
+            <CreateButton onClick={params.onOpenCreate}>Create Currency</CreateButton>
+          </>
+        }
+      >
+        <div className="mb-4 flex gap-2">
+          <button onClick={() => params.setFilterStatus("all")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "all" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>All</button>
+          <button onClick={() => params.setFilterStatus("active")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "active" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>Active</button>
+          <button onClick={() => params.setFilterStatus("inactive")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "inactive" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>Inactive</button>
         </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 5px' }}>
-        <button 
-          onClick={() => params.setFilterStatus("all")}
-          className={params.filterStatus === "all" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
-        >
-          All
-        </button>
-        <button 
-          onClick={() => params.setFilterStatus("active")}
-          className={params.filterStatus === "active" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
-        >
-          Active
-        </button>
-        <button 
-          onClick={() => params.setFilterStatus("inactive")}
-          className={params.filterStatus === "inactive" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
-        >
-          Inactive
-        </button>
-      </div>
-
-      {params.loading && (
-        <div style={{ textAlign: 'center', padding: '10px', color: '#64748b' }}>
-          Refreshing data...
-        </div>
-      )}
-
-      <table className="table" data-pagination-mode="server">
-        <thead>
-          <tr className="th-row">
-            <th onClick={() => handleSortClick("currencyCode")} className="round-top-left-corner">
-              Code <SortIcon field="currencyCode" />
-            </th>
-            <th onClick={() => handleSortClick("currencyName")}>
-              Name <SortIcon field="currencyName" />
-            </th>
-            <th onClick={() => handleSortClick("symbol")}>
-              Symbol <SortIcon field="symbol" />
-            </th>
-            <th onClick={() => handleSortClick("decimalPlaces")}>
-              Decimals <SortIcon field="decimalPlaces" />
-            </th>
-            <th onClick={() => handleSortClick("isActive")}>
-              Status <SortIcon field="isActive" />
-            </th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.currencyCode}</strong></td>
-              <td>{row.currencyName}</td>
-              <td>{row.symbol || "-"}</td>
-              <td>{row.decimalPlaces}</td>
-              <td>
-                <span className={row.isActive ? "is-active" : "is-deactive"}>
-                  {row.isActive ? "Active" : "Inactive"}
-                </span>
-              </td>
-              <td>
-                <div className="actions-column">
-                  <span 
-                    className="action-button" 
-                    title="Delete"
-                    onClick={() => params.onDelete(row.id)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <RiDeleteBin5Line />
-                  </span>
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: 'pointer' }}>
-                    <HiOutlinePencilSquare />
-                  </span>
-                </div>
-              </td>
-            </tr>
-          ))}
-
-          {sortedData.length === 0 && !params.loading && (
-            <tr>
-              <td colSpan={6} className="no-results">No results found</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+        <DataTable
+          data={params.currencies}
+          columns={columns}
+          rowKey="id"
+          loading={params.loading}
+          onEdit={params.onEdit}
+          onDelete={(row) => params.onDelete(row.id)}
+          emptyMessage="No currencies found"
+        />
+        <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+      </TableContainer>
     </div>
   );
 }

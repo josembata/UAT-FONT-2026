@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
 import FriendlyErrorModal from "../friendlyErrorModal";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
-import "../table.css";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
 import useInvestorBankAccounts from "../../../hooks/investor_management/useInvestorBankAccounts";
 import type { InvestorBankAccount, CreateInvestorBankAccountDTO } from "../../../hooks/investor_management/useInvestorBankAccounts";
@@ -72,7 +70,7 @@ function Data({ params }: DataProps) {
   });
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       <div className="top-sub-container-left">
         <h2 className="heading"><span>Investor Bank Accounts</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {params.rows.length} Accounts</span></span></h2>
         <div className="top-sub-container-right">

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
 import { FaStar } from "react-icons/fa";
-import "../table.css";
+import { CreateButton } from "../CreateButton";
 import useFundBankAccounts from "../../../hooks/funds/useFundBankAccounts";
 import type { FundBankAccount, CreateFundBankAccountDTO } from "../../../hooks/funds/useFundBankAccounts";
 import useFunds from "../../../hooks/funds/useFunds";
@@ -110,7 +110,7 @@ function Data({ params }: DataProps) {
   };
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       <div className="top-sub-container-left">
         <h2 className="heading">
           <span>Fund Bank Accounts</span>
@@ -285,7 +285,7 @@ function Form({ params, funds, currencies, onCreate }: FormExtendedProps) {
 }
 
 function Button({ params }: FormProps) {
-  return <button onClick={() => params.setForm(!params.form)} className="submit-btn">Add Bank Account</button>;
+  return <CreateButton onClick={() => params.setForm(!params.form)}>Add Bank Account</CreateButton>;
 }
 
 const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };

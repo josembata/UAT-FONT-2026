@@ -1,9 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import "../table.css";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
 import { FaCalendarCheck, FaCalendarTimes } from "react-icons/fa";
 import useBusinessCalendar from "../../../hooks/master_setup/useBusinessCalendar";
@@ -75,7 +73,7 @@ export default function BusinessCalendarForm() {
 
   if (loading && calendar.length === 0) {
     return (
-      <div className="table-container">
+      <div className="p-0">
         <div style={{ textAlign: 'center', padding: '40px' }}>
           <p>Loading business calendar...</p>
         </div>
@@ -191,7 +189,7 @@ function Data({ params }: DataProps) {
   const years = Array.from(new Set(params.calendar.map(r => r.businessDate.substring(0, 4)))).sort();
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       <div className="top-sub-container-left">
         <h2 className="heading">
           <span>Business Calendar</span>

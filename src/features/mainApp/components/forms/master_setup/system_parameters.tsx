@@ -1,12 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import "../table.css";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
+import { CreateButton } from "../CreateButton";
+import { RefreshButton } from "../CreateButton";
 import useSystemParameters from "../../../hooks/master_setup/useSystemParameters";
 import type { SystemParameter, CreateParameterDTO } from "../../../hooks/master_setup/useSystemParameters";
+import { DataTable, TableContainer, SearchInput, Pagination, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -75,48 +74,25 @@ export default function SystemParametersForm() {
 
 // ===================== DATA =====================
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof SystemParameter>("parameterName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const handleSortClick = (field: keyof SystemParameter) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: keyof SystemParameter }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc"
-      ? <FaArrowUpLong style={{ marginLeft: 5 }} />
-      : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
-
-  const filteredData = params.parameters.filter(row => {
-    return Object.entries(row).some(([, val]) => {
-      if (val === null) return false;
-      return val.toString().toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredData = useMemo(() => {
+    return params.parameters.filter(row => {
+      return Object.entries(row).some(([, val]) => {
+        if (val === null) return false;
+        return val.toString().toLowerCase().includes(searchTerm.toLowerCase());
+      });
     });
-  });
+  }, [params.parameters, searchTerm]);
 
-  const totalCount = params.parameters.length;
-  const visibleCount = filteredData.length;
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredData.slice(start, start + pageSize);
+  }, [filteredData, currentPage, pageSize]);
 
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = a[sortField];
-    const bValue = b[sortField];
-    
-    if (typeof aValue === "string" && typeof bValue === "string") {
-      return sortDirection === "asc" ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
-    }
-    if (typeof aValue === "number" && typeof bValue === "number") {
-      return sortDirection === "asc" ? aValue - bValue : bValue - aValue;
-    }
-    return 0;
-  });
+  const totalPages = Math.ceil(filteredData.length / pageSize);
 
   const formatDateTime = (dateString: string) => {
     return new Date(dateString).toLocaleString('en-US', {
@@ -133,91 +109,52 @@ function Data({ params }: DataProps) {
     return text.length > maxLength ? text.substring(0, maxLength) + "..." : text;
   };
 
+  const columns: Column<SystemParameter>[] = [
+    { key: 'parameterName', label: 'Parameter Name', sortable: true, render: (value) => <span className="font-semibold text-gray-900">{value}</span> },
+    { key: 'parameterValue', label: 'Value', sortable: true, render: (value) => truncateText(value as string) },
+    { key: 'description', label: 'Description', sortable: true, render: (value) => truncateText(value as string) },
+    { key: 'updatedAt', label: 'Last Updated', sortable: true, render: (value) => value ? formatDateTime(value as string) : '-' },
+  ];
+
   return (
-    <div className="table-container">
-      {/* Header */}
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>System Parameters</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} of {totalCount} Parameters</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right">
-          <button type="button" onClick={params.onOpenCreate} className="submit-btn">
-            New Parameter
-          </button>
-
-          <div className="table-search">
-            <input
-              type="text"
-              placeholder="Search parameters..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+    <div className="p-0">
+      <TableContainer
+        title="System Parameters"
+        stats={
+          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
+            <ImStatsBars className="h-4 w-4" />
+            <span className="text-sm font-semibold">{filteredData.length} of {params.parameters.length} Parameters</span>
           </div>
-        </div>
-      </div>
-
-      {/* Table */}
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("parameterCode")}>
-              Code <SortIcon field="parameterCode" />
-            </th>
-            <th onClick={() => handleSortClick("parameterName")}>
-              Name <SortIcon field="parameterName" />
-            </th>
-            <th onClick={() => handleSortClick("parameterValue")}>
-              Value <SortIcon field="parameterValue" />
-            </th>
-            <th onClick={() => handleSortClick("description")}>
-              Description <SortIcon field="description" />
-            </th>
-            <th onClick={() => handleSortClick("updatedAt")}>
-              Updated At <SortIcon field="updatedAt" />
-            </th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.parameterCode}</strong></td>
-              <td>{row.parameterName}</td>
-              <td>
-                <code style={{ 
-                  background: '#f1f5f9', 
-                  padding: '2px 8px', 
-                  borderRadius: '4px',
-                  fontSize: '12px'
-                }}>
-                  {truncateText(row.parameterValue, 30)}
-                </code>
-              </td>
-              <td title={row.description || undefined}>{truncateText(row.description, 35)}</td>
-              <td style={{ fontSize: '12px' }}>{row.updatedAt ? formatDateTime(row.updatedAt) : "-"}</td>
-              <td>
-                <div className="actions-column">
-                  <span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: 'pointer' }}><RiDeleteBin5Line /></span>
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: 'pointer' }}><HiOutlinePencilSquare /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-
-          {sortedData.length === 0 && (
-            <tr>
-              <td colSpan={6} className="no-results">No results found</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+        }
+        actions={
+          <>
+            <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search parameters..." />
+            <RefreshButton onClick={params.onRefresh} />
+            <CreateButton onClick={params.onOpenCreate}>New Parameter</CreateButton>
+          </>
+        }
+      >
+        <DataTable
+          data={paginatedData}
+          columns={columns}
+          rowKey="id"
+          loading={params.loading}
+          onEdit={params.onEdit}
+          onDelete={(row) => params.onDelete(row.id)}
+          emptyMessage="No parameters found"
+        />
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          totalItems={filteredData.length}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+        />
+      </TableContainer>
     </div>
   );
 }

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import { FaArrowDownLong, FaArrowUpLong, FaPenToSquare, FaPlus } from "react-icons/fa6";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
 import Overlay from "../overlay";
-import "../table.css";
 import useInvestmentInstruments, { type InvestmentInstrument, type SaveInvestmentInstrumentDTO } from "../../../hooks/transactions/useInvestmentInstruments";
 import useInvestmentAssetClasses, { type InvestmentAssetClass } from "../../../hooks/transactions/useInvestmentAssetClasses";
 
@@ -184,7 +184,7 @@ function InstrumentTable({
   };
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       <div className="top-sub-container-left">
         <h2 className="heading">
           <span>Investment Instrument Master</span>

@@ -1,11 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
 import FriendlyErrorModal from "../friendlyErrorModal";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
-import "../table.css";
 import { FiDownload } from "react-icons/fi";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
 import useInvestorDocuments from "../../../hooks/investor_management/useInvestorDocuments";
 import type { InvestorDocument, CreateInvestorDocumentDTO } from "../../../hooks/investor_management/useInvestorDocuments";
@@ -124,7 +122,7 @@ function Data({ params, selectedInvestorId, documentTypes, onQuickUploadForType 
   });
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       {selectedInvestorId && (
         <section
           style={{

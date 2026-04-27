@@ -1,174 +1,309 @@
-/* table.css */
+/* table.css - AdminLTE-Inspired Professional Design */
 
 /* heading */
 .heading{
-    color:#00477f;
+    color: #1e293b;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+.heading h1,
+.heading h2 {
+    font-size: 24px;
+    font-weight: 700;
+    color: #343a40;
+    margin: 0;
 }
 .gradient-line{
-    background: linear-gradient(120deg, #FFE079, #00477f);
-    width: 120px;
-    height: 5px;
+    background: linear-gradient(90deg, #667eea, #764ba2);
+    width: 60px;
+    height: 3px;
     display: block;
     border-radius: 2px;
 }
 
-/* Container */
+/* Container - AdminLTE Card Style */
 .table-container {
-  padding: 20px;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 0;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 0 1px rgba(0,0,0,.125), 0 1px 3px rgba(0,0,0,.2);
+  overflow: visible;
+  margin-bottom: 20px;
 }
 
-.top-sub-container-left{
+/* Card Header */
+.top-sub-container{
     display: flex;
+    flex-direction: row;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 50px;
-    align-items: flex-end;
+    align-items: center;
+    padding: 15px 20px;
+    background: white;
+    border-bottom: 1px solid #dee2e6;
 }
 .top-sub-container-right{
     display: flex;
-    flex-direction: column;
-    gap: 20px;
-    align-items: flex-en;
+    flex-direction: row;
+    gap: 10px;
+    align-items: center;
 }
 
 .data-stats{
-    border-radius: 20px;
-    padding: 5px 20px;
-    background-color: #00477f;
-    color: #FFE079;
-    font-size: 13px;
-    font-weight: 100;
+    border-radius: 4px;
+    padding: 5px 10px;
+    background: #667eea;
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
     text-align: center;
     width: fit-content;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
+    display: inline-flex;
+    gap: 6px;
     align-items: center;
+    margin-left: 0;
 }
 
-/* Search Input */
+/* Search Input - AdminLTE Style */
 .table-search {
-  margin-bottom: 0px;
+  margin-bottom: 0;
 }
 
 .table-search input {
-  padding: 8px 12px;
+  padding: 6px 12px;
   width: 250px;
-  border-radius: 20px;
-  border: 1px solid #ccc;
+  border-radius: 4px;
+  border: 1px solid #ced4da;
+  background: white;
+  color: #495057;
+  font-size: 14px;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  height: 38px;
 }
 
-/* Table Styling */
+.table-search input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+}
+
+.table-search input::placeholder {
+  color: #6c757d;
+}
+
+/* Table Wrapper for Scroll */
+.table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Table Styling - AdminLTE Striped & Bordered */
 .table {
   width: 100%;
   border-collapse: collapse;
+  background: white;
+  margin: 0;
+  min-width: 800px;
 }
 
 .th-row{
-    border-radius: 10px 10px 0px 0px;
-    border-bottom:4px solid #FFE079;
+    background: #f8f9fa;
+}
 
-}
 .td-row{
-    transition: all ease-out;
-    position: relative;
-    right: 0px;
-    top: 0px;
-    box-shadow: none;
+    transition: background-color 0.15s ease-in-out;
+    background: white;
 }
+
+.td-row:nth-child(even){
+    background: #f8f9fa;
+}
+
 .td-row:hover{
-    transition: all ease-out;
-    position: relative;
-    right: 6px;
-    top: -2px;
-    box-shadow: 1px 2px solid #666;
-    background-color: #00477f1d;
+    background: #e9ecef !important;
 }
 
 .round-top-right-corner{
-    border-radius: 0px 10px 0px 0px;
+    border-radius: 0;
 }
 
 .round-top-left-corner{
-    border-radius: 10px 0px 0px 0px;
+    border-radius: 0;
 }
 
 .table th {
-  padding: 10px 15px;
+  padding: 10px 12px;
   text-align: left;
-  background-color: #00477f;
-  color: #ccc;
+  background: #f8f9fa;
+  color: #343a40;
   cursor: pointer;
-  font-size: 14px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 2px solid #dee2e6;
+  border-top: 1px solid #dee2e6;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.table th:hover {
+  color: #667eea;
 }
 
 .table td {
-  padding: 10px 15px;
-  border-bottom: 1px solid #ccc;
+  padding: 10px 12px;
+  border-bottom: 1px solid #dee2e6;
   font-size: 13px;
-  color: #00477f;
-  font-weight: 500;
+  color: #495057;
+  vertical-align: middle;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+.table tbody tr:last-child td {
+  border-bottom: 1px solid #dee2e6;
+}
+
+/* AdminLTE Badge Styling */
 .is-active{
-    background-color: #bcfdba;
-    padding: 5px 12px;
-    border-radius: 20px;
-    width: 100px;
+    background: #28a745;
+    color: white;
+    padding: 4px 10px;
+    border-radius: 3px;
+    min-width: 70px;
     display: inline-block;
     text-align: center;
     font-weight: 600;
+    font-size: 12px;
     cursor: pointer;
+    transition: opacity 0.15s ease-in-out;
+}
+
+.is-active:hover {
+    opacity: 0.85;
 }
 
 .is-deactive{
-    background-color: #fcc4c0;
-    padding: 5px 12px;
-    border-radius: 20px;
-    width: 100px;
+    background: #dc3545;
+    color: white;
+    padding: 4px 10px;
+    border-radius: 3px;
+    min-width: 70px;
     display: inline-block;
     text-align: center;
     font-weight: 600;
+    font-size: 12px;
     cursor: pointer;
+    transition: opacity 0.15s ease-in-out;
 }
 
+.is-deactive:hover {
+    opacity: 0.85;
+}
+
+/* AdminLTE Action Buttons */
 .actions-column{
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    justify-content: center;
-    gap:25px;
-    font-size: 15px;
+    justify-content: flex-start;
+    gap: 5px;
+    font-size: 16px;
 }
 
 .action-button{
     cursor: pointer;
-    padding: 5px;
+    padding: 5px 8px;
+    border-radius: 3px;
+    transition: opacity 0.15s ease-in-out;
+    color: white;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    border: none;
+}
+
+/* Edit button - Info color */
+.action-button[title="Edit"],
+.action-button[title="View Details"],
+.action-button[title="View"] {
+    background: #17a2b8;
+}
+
+.action-button[title="Edit"]:hover,
+.action-button[title="View Details"]:hover,
+.action-button[title="View"]:hover {
+    background: #138496;
+    opacity: 0.9;
+}
+
+/* Delete button - Danger color */
+.action-button[title="Delete"] {
+    background: #dc3545;
+}
+
+.action-button[title="Delete"]:hover {
+    background: #c82333;
+    opacity: 0.9;
+}
+
+/* Approve/Success button - Success color */
+.action-button[title="Approve"],
+.action-button[title="Activate"] {
+    background: #28a745;
+}
+
+.action-button[title="Approve"]:hover,
+.action-button[title="Activate"]:hover {
+    background: #218838;
+    opacity: 0.9;
+}
+
+/* Info button - Primary color */
+.action-button[title="Info"],
+.action-button[title="Details"] {
+    background: #007bff;
+}
+
+.action-button[title="Info"]:hover,
+.action-button[title="Details"]:hover {
+    background: #0069d9;
+    opacity: 0.9;
+}
+
+/* Active state */
+.action-button:active {
+    opacity: 1;
 }
 
 /* ================= BUTTON ================= */
 .submit-btn {
-  padding: 12px 15px;
-  width: 100%;
-  border-radius: 8px;
+  padding: 10px 20px;
+  width: auto;
+  min-width: 140px;
+  border-radius: 10px;
   border: none;
-  font-weight: 700;
-  font-size: 16px;
+  font-weight: 600;
+  font-size: 14px;
   cursor: pointer;
-  letter-spacing: 1.5px;
-  background: linear-gradient(90deg, #00477f, #00477f);
-  color: #FFE079;
+  letter-spacing: 0.3px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
   position: relative;
   overflow: hidden;
   transition: all 0.3s ease;
-  box-shadow: 0 6px 20px rgba(33,31,85,0.3);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .submit-btn::before {
@@ -178,7 +313,7 @@
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(120deg, rgba(255,255,255,0.3), rgba(255,255,255,0.1), rgba(255,255,255,0.3));
+  background: linear-gradient(120deg, rgba(255,255,255,0.3), rgba(255,255,255,0), rgba(255,255,255,0.3));
   transform: skewX(-20deg);
   transition: left 0.5s ease;
 }
@@ -188,97 +323,140 @@
 }
 
 .submit-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 30px rgba(33,31,85,0.5);
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
 }
 
-/* No Results Row */
+.submit-btn:active {
+  transform: translateY(0) scale(1);
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.submit-btn:disabled:hover {
+  transform: none;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+/* No Results Row - AdminLTE Style */
 .no-results {
-  padding: 12px;
+  padding: 40px 20px;
   text-align: center;
-  font-style: italic;
-  color: #666;
+  font-style: normal;
+  color: #6c757d;
+  font-size: 14px;
+  background: white;
+  border-bottom: 1px solid #dee2e6;
 }
 
-.table-pagination {
+/* ================= PAGINATION - AdminLTE Style ================= */
+.pagination {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  gap: 16px;
+  padding: 15px 20px;
+  background: white;
+  border-top: 1px solid #dee2e6;
+  gap: 15px;
   flex-wrap: wrap;
-  margin-top: 16px;
-  padding: 14px 16px;
-  border: 1px solid #d9e2ec;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #ffffff 0%, #f6fafe 100%);
 }
 
-.table-pagination__info {
-  color: #00477f;
-  font-size: 13px;
-  font-weight: 600;
+.pagination-info {
+  color: #6c757d;
+  font-size: 14px;
 }
 
-.table-pagination__actions {
+.pagination-controls {
   display: flex;
   align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.table-pagination__page-size {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #4b5563;
-  font-size: 13px;
-  font-weight: 600;
+.pagination-button {
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid #dee2e6;
+  background: white;
+  color: #495057;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  min-width: 80px;
 }
 
-.table-pagination__select {
-  min-width: 72px;
-  padding: 8px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  background-color: #ffffff;
-  color: #00477f;
-  font-size: 13px;
+.pagination-button:hover:not(:disabled) {
+  background: #e9ecef;
+  border-color: #adb5bd;
+}
+
+.pagination-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background: #e9ecef;
+}
+
+.pagination-select {
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid #ced4da;
+  background: white;
+  color: #495057;
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  height: 38px;
+}
+
+.pagination-select:hover {
+  border-color: #adb5bd;
+}
+
+.pagination-select:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
 }
 
 .table-pagination__nav {
   display: flex;
   align-items: center;
-  gap: 10px;
   flex-wrap: wrap;
 }
 
 .table-pagination__indicator {
-  color: #00477f;
-  font-size: 13px;
-  font-weight: 600;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0 8px;
 }
 
 .table-pagination__button {
-  border: none;
-  border-radius: 10px;
-  padding: 8px 14px;
-  background-color: #00477f;
-  color: #ffe079;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 16px;
+  background: white;
+  color: #475569;
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-  transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
-  box-shadow: 0 8px 20px rgba(0, 71, 127, 0.18);
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .table-pagination__button:hover:not(:disabled) {
-  transform: translateY(-1px);
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #1e293b;
 }
 
 .table-pagination__button:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
-  box-shadow: none;
+  opacity: 0.4;
+  background: #f8fafc;
 }
 
 @media (max-width: 720px) {

@@ -114,31 +114,22 @@ export default function MainApp() {
     }, [location.pathname]);
 
     return (
-        <div style={{ display: 'flex' }}>
-            {
-                (windowWidth < 720 && navMenu) && <div style={{
-                    width:'100vw',
-                    height:'100vh',
-                    zIndex:1,
-                    position:'fixed',
-                    top:'0',
-                    left:0,
-                    backdropFilter:'blur(5px)',
-                }}>
-                    <span onClick={()=>setNavMenu(false)} 
-                      className="rAccentColor"
-                      style={{
-                        fontSize:'40px', 
-                        position:'fixed',
-                        right:'10px',
-                        top:'10px',
-                        cursor:'pointer'
-                        }}>
-                        <AiFillCloseCircle/>                        
-                    </span>
+        <div className="flex h-screen overflow-hidden">
+            {/* Mobile overlay */}
+            {windowWidth < 720 && navMenu && (
+                <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-md">
+                    <button
+                        onClick={() => setNavMenu(false)}
+                        className="fixed right-4 top-4 cursor-pointer text-4xl text-white drop-shadow-2xl transition-all hover:scale-110 hover:text-pink-300"
+                        aria-label="Close menu"
+                    >
+                        <AiFillCloseCircle />
+                    </button>
                 </div>
-            }
-            <SideNavContainer navMenu = {navMenu} windowWidth={windowWidth}>
+            )}
+
+            {/* Sidebar */}
+            <SideNavContainer navMenu={navMenu} windowWidth={windowWidth}>
                 <SideNavContents
                     params={{
                         currentMenu,
@@ -147,28 +138,15 @@ export default function MainApp() {
                         setSubContents,
                         subCurrentMenu,
                         setSubCurrentMenu,
-                        miniSubCurrentMenu,        // 👈 ADD THIS
-                        setMiniSubCurrentMenu      // 👈 ADD THIS
+                        miniSubCurrentMenu,
+                        setMiniSubCurrentMenu
                     }}
                 />
             </SideNavContainer>
-            
-            <div style={{ 
-                padding: '0px', 
-                width: navMenu ? 'calc(100vw - 230px)' : '100%', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                gap: '20px', 
-                paddingBottom: '30px',
-                height:'100vh',
-                overflow:
-                windowWidth > 720
-                    ? 'scroll'
-                    : navMenu && windowWidth < 720
-                    ? 'hidden'
-                    : 'scroll',
-            }}>
-                <Header 
+
+            {/* Main content area */}
+            <div className={`flex h-screen flex-1 flex-col ${windowWidth < 720 && navMenu ? 'overflow-hidden' : 'overflow-auto'}`}>
+                <Header
                     setNavMenu={setNavMenu}
                     navMenu={navMenu}
                     currentMenu={currentMenu}
@@ -177,7 +155,9 @@ export default function MainApp() {
                     setSubCurrentMenu={setSubCurrentMenu}
                 />
 
-                <Outlet />
+                <main className="flex-1 overflow-auto p-6 md:p-8">
+                    <Outlet />
+                </main>
             </div>
         </div>
     );

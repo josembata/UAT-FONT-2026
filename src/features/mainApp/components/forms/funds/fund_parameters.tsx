@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
-import "../table.css";
 import useFundParameters from "../../../hooks/funds/useFundParameters";
 import type { FundParameter, CreateFundParameterDTO } from "../../../hooks/funds/useFundParameters";
 import useFunds from "../../../hooks/funds/useFunds";
@@ -51,107 +50,92 @@ export default function FundParametersForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<"parameterCode" | "parameterName" | "effectiveFrom">("effectiveFrom");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const handleSortClick = (field: "parameterCode" | "parameterName" | "effectiveFrom") => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: "parameterCode" | "parameterName" | "effectiveFrom" }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
-
-  const normalized = params.parameters.map((p) => ({
+  const normalized = useMemo(() => params.parameters.map((p) => ({
     ...p,
     fundName: p.fund?.fundName || "-",
     fundId: p.fund?.id || 0,
-  }));
+  })), [params.parameters]);
 
-  const filteredData = normalized.filter((row) => {
-    const text = [row.fundName, row.parameterCode, row.parameterName, row.parameterValue].join(" ").toLowerCase();
-    const matchesSearch = text.includes(searchTerm.toLowerCase());
-    const matchesFund = params.filterFund === "all" || row.fundId.toString() === params.filterFund;
-    return matchesSearch && matchesFund;
-  });
+  const filtered = useMemo(() => {
+    return normalized.filter((row) => {
+      const text = [row.fundName, row.parameterCode, row.parameterName, row.parameterValue].join(" ").toLowerCase();
+      const matchesSearch = text.includes(searchTerm.toLowerCase());
+      const matchesFund = params.filterFund === "all" || row.fundId.toString() === params.filterFund;
+      return matchesSearch && matchesFund;
+    });
+  }, [normalized, searchTerm, params.filterFund]);
 
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = sortField === "effectiveFrom" ? a.effectiveFrom : a[sortField];
-    const bValue = sortField === "effectiveFrom" ? b.effectiveFrom : b[sortField];
-    return sortDirection === "asc" ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
-  });
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
 
-  const totalCount = params.parameters.length;
-  const visibleCount = filteredData.length;
+  const totalPages = Math.ceil(filtered.length / pageSize);
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return "-";
     return new Date(dateString).toLocaleDateString("en-US");
   };
 
+  const columns: Column<typeof normalized[0]>[] = [
+    { key: 'fundName', label: 'Fund', sortable: true },
+    { key: 'parameterCode', label: 'Code', sortable: true, width: '150px', render: (value) => <span className="font-semibold text-gray-900">{value}</span> },
+    { key: 'parameterName', label: 'Name', sortable: true },
+    { key: 'parameterValue', label: 'Value', sortable: false },
+    { key: 'effectiveFrom', label: 'Effective From', sortable: true, width: '130px', render: (value) => formatDate(value) },
+    { key: 'effectiveTo', label: 'Effective To', sortable: true, width: '130px', render: (value) => formatDate(value) },
+  ];
+
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Fund Parameters</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} of {totalCount} Parameters</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <div className="table-search"><input type="text" placeholder="Search parameters..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
+    <div className="p-0">
+      <TableContainer
+        title="Fund Parameters"
+        stats={
+          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
+            <ImStatsBars className="h-4 w-4" />
+            <span className="text-sm font-semibold">{filtered.length} of {params.parameters.length} Parameters</span>
+          </div>
+        }
+        actions={
+          <>
+            <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search parameters..." />
+            <CreateButton onClick={() => params.setForm(true)}>New Parameter</CreateButton>
+          </>
+        }
+      >
+        <div className="mb-4 flex gap-2">
+          <select 
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-gray-50" 
+            value={params.filterFund} 
+            onChange={(e) => params.setFilterFund(e.target.value)}
+          >
+            <option value="all">All Funds</option>
+            {Array.from(new Map(normalized.filter((p) => p.fundId).map((p) => [p.fundId, p.fundName])).entries()).map(([id, name]) => (
+              <option key={id} value={id}>{name}</option>
+            ))}
+          </select>
         </div>
-      </div>
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px" }}>
-        <select className="select dbColor" value={params.filterFund} onChange={(e) => params.setFilterFund(e.target.value)} style={{ padding: "6px 15px", fontSize: "13px", width: "auto" }}>
-          <option value="all">All Funds</option>
-          {Array.from(new Map(normalized.filter((p) => p.fundId).map((p) => [p.fundId, p.fundName])).entries()).map(([id, name]) => (
-            <option key={id} value={id}>{name}</option>
-          ))}
-        </select>
-      </div>
-
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner">Fund</th>
-            <th onClick={() => handleSortClick("parameterCode")}>Code <SortIcon field="parameterCode" /></th>
-            <th onClick={() => handleSortClick("parameterName")}>Name <SortIcon field="parameterName" /></th>
-            <th>Value</th>
-            <th onClick={() => handleSortClick("effectiveFrom")}>Effective From <SortIcon field="effectiveFrom" /></th>
-            <th>Effective To</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td>{row.fundName}</td>
-              <td><strong>{row.parameterCode}</strong></td>
-              <td>{row.parameterName}</td>
-              <td>{row.parameterValue}</td>
-              <td>{formatDate(row.effectiveFrom)}</td>
-              <td>{formatDate(row.effectiveTo)}</td>
-              <td><div className="actions-column"><span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span></div></td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && (
-            <tr>
-              <td colSpan={7} className="no-results">{params.loading ? "Loading..." : "No results found"}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+        <DataTable
+          data={paginatedData}
+          columns={columns}
+          rowKey="id"
+          loading={params.loading}
+          onDelete={(row) => params.onDelete(row.id)}
+          emptyMessage="No parameters found"
+        />
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          totalItems={filtered.length}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
+        />
+      </TableContainer>
     </div>
   );
 }
@@ -258,7 +242,7 @@ function Form({ params, funds, onCreate }: FormExtendedProps) {
 }
 
 function Button({ params }: FormProps) {
-  return <button onClick={() => params.setForm(!params.form)} className="submit-btn">New Parameter</button>;
+  return <CreateButton onClick={() => params.setForm(!params.form)}>New Parameter</CreateButton>;
 }
 
 const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };

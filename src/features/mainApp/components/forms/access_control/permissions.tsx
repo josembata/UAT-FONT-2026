@@ -1,10 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton, RefreshButton } from "../CreateButton";
 import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { RiDeleteBin5Line } from "react-icons/ri";
-import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
-import "../table.css";
 import usePermissions from "../../../hooks/access_control/usePermissions";
 import type { Permission, CreatePermissionDTO } from "../../../hooks/access_control/usePermissions";
 import useSystemModules from "../../../hooks/master_setup/useSystemModules";
@@ -121,7 +119,7 @@ function Data({ params }: DataProps) {
   const uniqueModules = Array.from(new Map(normalized.filter((p) => p.moduleId).map((p) => [p.moduleId, { id: p.moduleId as number, name: p.moduleName }])).values());
 
   return (
-    <div className="table-container">
+    <div className="p-0">
       <div className="top-sub-container-left">
         <h2 className="heading">
           <span>Permissions</span>
