@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import "../table.css";
 import { ImStatsBars } from "react-icons/im";
+import { FaArrowRotateRight, FaRegEye, FaRegTrashCan } from "react-icons/fa6";
 import useManualJournals, { type ManualJournalEntry } from "../../../hooks/account_journal/useManualJournals";
 import useAccountingAccounts from "../../../hooks/account_journal/useAccountingAccounts";
 import useFunds from "../../../hooks/funds/useFunds";
+import { Badge, DataTable, type Column } from "../DataTable";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 
@@ -37,23 +36,13 @@ export default function ManualJournalEntryForm() {
 }
 
 function Data({ rows, loading, error, setForm, form, onPost, onDelete, onView }: { rows: ManualJournalEntry[]; loading: boolean; error: string | null; setForm: (arg: boolean) => void; form: boolean; onPost: (id: number) => Promise<void>; onDelete: (id: number) => Promise<void>; onView: (id: number) => Promise<void> }) {
-  const [sortField, setSortField] = useState<keyof ManualJournalEntry>("journalDate");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
-
-  const SortIcon = ({ field }: { field: keyof ManualJournalEntry }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
 
   const filtered = rows.filter((r) => {
     const matchesSearch = [r.journalReference, r.description || "", r.fund?.fundName || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === "all" || r.status === filterStatus;
     return matchesSearch && matchesStatus;
-  });
-
-  const sorted = [...filtered].sort((a, b) => {
-    const av = String(a[sortField] ?? "");
-    const bv = String(b[sortField] ?? "");
-    return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
   });
 
   const currencyCodes = useMemo(() => Array.from(new Set(filtered.map((row) => row.fund?.baseCurrency?.currencyCode).filter(Boolean))), [filtered]);
@@ -72,21 +61,51 @@ function Data({ rows, loading, error, setForm, form, onPost, onDelete, onView }:
   };
   const totalDebitDisplay = hasSingleCurrency ? formatAmount(totalDebit, singleCurrencyCode) : `${formatNumber(totalDebit)} (mixed currencies)`;
   const totalCreditDisplay = hasSingleCurrency ? formatAmount(totalCredit, singleCurrencyCode) : `${formatNumber(totalCredit)} (mixed currencies)`;
+  const columns: Column<ManualJournalEntry>[] = [
+    { key: "journalReference", label: "Reference", sortable: true, render: (value) => <strong>{String(value || "-")}</strong> },
+    { key: "journalDate", label: "Date", sortable: true },
+    { key: "fund", label: "Fund", render: (value) => (value as ManualJournalEntry["fund"])?.fundName || "-" },
+    { key: "description", label: "Description", render: (value) => String(value || "-") },
+    { key: "totalDebit", label: "Total Debit", sortable: true, align: "right", render: (value, row) => formatAmount(Number(value || 0), row.fund?.baseCurrency?.currencyCode) },
+    { key: "totalCredit", label: "Total Credit", sortable: true, align: "right", render: (value, row) => formatAmount(Number(value || 0), row.fund?.baseCurrency?.currencyCode) },
+    { key: "status", label: "Status", sortable: true, render: (value) => <Badge variant={String(value || "").toUpperCase() === "POSTED" ? "success" : "warning"}>{String(value || "-")}</Badge> },
+    {
+      key: "actions",
+      label: "Actions",
+      render: (_, row) => (
+        <div className="inv-action-rail">
+          <button type="button" className="inv-action-btn inv-action-btn-primary" title="View details" onClick={() => void onView(row.id)}><FaRegEye /><span>View</span></button>
+          {row.status === "DRAFT" && <button type="button" className="inv-action-btn inv-action-btn-success" title="Post journal" onClick={() => void onPost(row.id)}><FaArrowRotateRight /><span>Post</span></button>}
+          {row.status === "DRAFT" && <button type="button" className="inv-action-btn inv-action-btn-danger" title="Delete journal" onClick={() => void onDelete(row.id)}><FaRegTrashCan /><span>Delete</span></button>}
+        </div>
+      ),
+      align: "center",
+    },
+  ];
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading"><span>Manual Journal Entries</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {rows.length} Entries</span></span></h2>
-        <div className="top-sub-container-right">
-          <button type="button" onClick={() => setForm(!form)} className="submit-btn">New Journal</button>
-          <div className="table-search"><input type="text" placeholder="Search journals..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Manual Journal Entries</div>
+          <div className="inv-toolbar-sub">Account Journal</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{filtered.length} / {rows.length}</span>
+          </div>
+          <div className="inv-search-wrap">
+            <input type="text" className="inv-search" placeholder="Search journals..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
+          <button type="button" onClick={() => setForm(!form)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Journal</button>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px", flexWrap: "wrap" }}>
-        <button onClick={() => setFilterStatus("all")} className={filterStatus === "all" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>All</button>
-        <button onClick={() => setFilterStatus("DRAFT")} className={filterStatus === "DRAFT" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>Draft</button>
-        <button onClick={() => setFilterStatus("POSTED")} className={filterStatus === "POSTED" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>Posted</button>
+      <div style={{ display: "flex", gap: "10px", padding: "0 16px 16px", flexWrap: "wrap" }}>
+        <button onClick={() => setFilterStatus("all")} className="inv-action-btn inv-action-btn-primary">All</button>
+        <button onClick={() => setFilterStatus("DRAFT")} className="inv-action-btn inv-action-btn-secondary">Draft</button>
+        <button onClick={() => setFilterStatus("POSTED")} className="inv-action-btn inv-action-btn-success">Posted</button>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 5px" }}>
@@ -96,21 +115,29 @@ function Data({ rows, loading, error, setForm, form, onPost, onDelete, onView }:
 
       {error && <div style={{ color: "#ef4444", marginBottom: "10px" }}>{error}</div>}
 
-      <table className="table">
-        <thead><tr className="th-row"><th className="round-top-left-corner" onClick={() => { setSortField("journalReference"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Reference <SortIcon field="journalReference" /></th><th onClick={() => { setSortField("journalDate"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Date <SortIcon field="journalDate" /></th><th>Fund</th><th>Description</th><th>Total Debit</th><th>Total Credit</th><th>Status</th><th className="round-top-right-corner">Actions</th></tr></thead>
-        <tbody>
-          {sorted.map((row) => (
-            <tr key={row.id} className="td-row"><td><strong>{row.journalReference}</strong></td><td>{row.journalDate}</td><td>{row.fund?.fundName || "-"}</td><td>{row.description || "-"}</td><td>{formatAmount(row.totalDebit, row.fund?.baseCurrency?.currencyCode)}</td><td>{formatAmount(row.totalCredit, row.fund?.baseCurrency?.currencyCode)}</td><td>{row.status}</td><td><div className="actions-column" style={{ gap: "6px" }}><button type="button" className="submit" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => onView(row.id)}>View</button>{row.status === "DRAFT" && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => onPost(row.id)}>Post</button>}{row.status === "DRAFT" && <button type="button" className="submit lColor1 cancel-button" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => onDelete(row.id)}>Delete</button>}</div></td></tr>
-          ))}
-          {sorted.length === 0 && <tr><td colSpan={8} className="no-results">{loading ? "Loading..." : "No results found"}</td></tr>}
-        </tbody>
-      </table>
+      <DataTable
+        data={filtered}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={1}
+        loading={loading}
+        emptyMessage="No results found"
+      />
     </div>
   );
 }
 
 function SummaryCard({ label, value, color }: { label: string; value: string; color: string }) {
   return <div style={{ backgroundColor: "#f8fafc", padding: "15px", borderRadius: "8px", border: "1px solid #e2e8f0" }}><div style={{ fontSize: "12px", color: "#64748b", marginBottom: "5px" }}>{label}</div><div style={{ fontSize: "20px", fontWeight: "bold", color }}>{value}</div></div>;
+}
+
+function DetailCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="inv-stats-pill" style={{ justifyContent: "space-between", alignItems: "flex-start", padding: "10px 12px" }}>
+      <span style={{ color: "var(--inv-ink-500)", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</span>
+      <strong style={{ color: "var(--inv-ink-900)", fontSize: 13, textAlign: "right" }}>{value}</strong>
+    </div>
+  );
 }
 
 function JournalDetailsModal({ open, journal, onClose }: { open: boolean; journal: ManualJournalEntry | null; onClose: () => void }) {
@@ -123,64 +150,73 @@ function JournalDetailsModal({ open, journal, onClose }: { open: boolean; journa
     }
   };
 
+  if (!open) return null;
+
   return (
-    <section style={open ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 2, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}>
-      <div className="form" style={{ maxHeight: "90vh", overflowY: "auto", width: "min(1000px, 96vw)" }}>
-        <h3 style={{ marginBottom: "16px", textAlign: "center", color: "#333" }}>Journal Details</h3>
+    <section className="inv-modal-backdrop" style={{ zIndex: 1250 }} onClick={onClose}>
+      <div className="inv-modal" style={{ maxWidth: 1080 }} onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <h3 className="inv-modal-title">Journal Details</h3>
+              <p className="inv-modal-subtitle">Inspect the balancing lines, source, and posting state.</p>
+            </div>
+          </div>
+          <button type="button" className="inv-modal-close" onClick={onClose} aria-label="Close">x</button>
+        </div>
+        <div className="inv-modal-body" style={{ maxHeight: "70vh", overflowY: "auto" }}>
         {journal ? (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", marginBottom: "16px" }}>
-              <div><strong>Reference:</strong> {journal.journalReference}</div>
-              <div><strong>Date:</strong> {journal.journalDate}</div>
-              <div><strong>Status:</strong> {journal.status}</div>
-              <div><strong>Fund:</strong> {journal.fund?.fundName || "-"}</div>
-              <div><strong>Source:</strong> {journal.sourceType}{journal.sourceReference ? ` (${journal.sourceReference})` : ""}</div>
-              <div><strong>Posted At:</strong> {journal.postedAt || "-"}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "16px" }}>
+              <DetailCard label="Reference" value={journal.journalReference} />
+              <DetailCard label="Date" value={journal.journalDate} />
+              <DetailCard label="Status" value={journal.status} />
+              <DetailCard label="Fund" value={journal.fund?.fundName || "-"} />
+              <DetailCard label="Source" value={`${journal.sourceType}${journal.sourceReference ? ` (${journal.sourceReference})` : ""}`} />
+              <DetailCard label="Posted At" value={journal.postedAt || "-"} />
             </div>
 
-            <div style={{ marginBottom: "10px" }}><strong>Description:</strong> {journal.description || "-"}</div>
+            <div className="inv-form-section">
+              <div className="inv-form-section-title">
+                <span className="inv-form-section-title-text">Description</span>
+                <div className="inv-form-section-line" />
+              </div>
+              <div className="inv-static-note">{journal.description || "-"}</div>
+            </div>
 
-            <table className="table">
-              <thead>
-                <tr className="th-row">
-                  <th className="round-top-left-corner">Line</th>
-                  <th>Account Code</th>
-                  <th>Account Name</th>
-                  <th>Description</th>
-                  <th style={{ textAlign: "right" }}>Debit</th>
-                  <th className="round-top-right-corner" style={{ textAlign: "right" }}>Credit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {journal.lines?.map((line) => (
-                  <tr key={line.id} className="td-row">
-                    <td>{line.lineNo}</td>
-                    <td>{line.account?.accountCode || "-"}</td>
-                    <td>{line.account?.accountName || "-"}</td>
-                    <td>{line.lineDescription || "-"}</td>
-                    <td style={{ textAlign: "right" }}>{formatAmount(Number(line.debitAmount || 0), journal.fund?.baseCurrency?.currencyCode)}</td>
-                    <td style={{ textAlign: "right" }}>{formatAmount(Number(line.creditAmount || 0), journal.fund?.baseCurrency?.currencyCode)}</td>
-                  </tr>
-                ))}
-                {(!journal.lines || journal.lines.length === 0) && <tr><td colSpan={6} className="no-results">No journal lines found</td></tr>}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={4} style={{ fontWeight: 700 }}>Totals</td>
-                  <td style={{ textAlign: "right", fontWeight: 700 }}>{formatAmount(Number(journal.totalDebit || 0), journal.fund?.baseCurrency?.currencyCode)}</td>
-                  <td style={{ textAlign: "right", fontWeight: 700 }}>{formatAmount(Number(journal.totalCredit || 0), journal.fund?.baseCurrency?.currencyCode)}</td>
-                </tr>
-              </tfoot>
-            </table>
+            <div className="inv-form-section">
+              <div className="inv-form-section-title">
+                <span className="inv-form-section-title-text">Journal Lines</span>
+                <div className="inv-form-section-line" />
+              </div>
+              <DataTable
+                data={journal.lines || []}
+                columns={[
+                  { key: "lineNo", label: "Line", sortable: true, width: "72px" },
+                  { key: "account", label: "Account Code", render: (value) => (value as ManualJournalEntry["lines"][number]["account"])?.accountCode || "-" },
+                  { key: "account", label: "Account Name", render: (value) => (value as ManualJournalEntry["lines"][number]["account"])?.accountName || "-" },
+                  { key: "lineDescription", label: "Description", render: (value) => String(value || "-") },
+                  { key: "debitAmount", label: "Debit", align: "right", render: (value) => formatAmount(Number(value || 0), journal.fund?.baseCurrency?.currencyCode) },
+                  { key: "creditAmount", label: "Credit", align: "right", render: (value) => formatAmount(Number(value || 0), journal.fund?.baseCurrency?.currencyCode) },
+                ] as Column<NonNullable<ManualJournalEntry["lines"]>[number]>[]}
+                rowKey="id"
+                loading={false}
+                emptyMessage="No journal lines found"
+              />
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12, marginTop: 14 }}>
+                <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Total Debit</span><strong>{formatAmount(Number(journal.totalDebit || 0), journal.fund?.baseCurrency?.currencyCode)}</strong></div>
+                <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Total Credit</span><strong>{formatAmount(Number(journal.totalCredit || 0), journal.fund?.baseCurrency?.currencyCode)}</strong></div>
+              </div>
+            </div>
           </>
         ) : (
           <div className="no-results">Loading journal details...</div>
         )}
-        <div className="formRowSubmit">
-          <button className="submit lColor1 cancel-button" type="button" onClick={onClose}>Close</button>
+        </div>
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={onClose}>Close</button>
         </div>
       </div>
-      <div onClick={onClose}><Overlay /></div>
     </section>
   );
 }
@@ -233,8 +269,7 @@ function Form({ params, accounts, funds, onCreate }: FormProps & { accounts: Arr
     } finally { setIsSubmitting(false); }
   };
 
-  return <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}><form className="form" onSubmit={(e) => e.preventDefault()} style={{ maxHeight: "90vh", overflowY: "auto", width: "min(900px, 95vw)" }}><h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>Create Manual Journal</h3><div className="formRow"><label className="label">Journal Date *</label><input type="date" className="input dbColor" value={journalDate} onChange={(e) => setJournalDate(e.target.value)} /></div>{errors.journalDate && <span className="error">{errors.journalDate}</span>}<div className="formRow"><label className="label">Fund</label><select className="select dbColor" value={fundId} onChange={(e) => setFundId(e.target.value)}><option value="">No fund</option>{funds.map((f) => <option key={f.id} value={f.id}>{f.fundName || f.fundCode || `Fund ${f.id}`}</option>)}</select></div><div className="formRow"><label className="label">Description</label><input className="input dbColor" value={description} onChange={(e) => setDescription(e.target.value)} /></div><h4 style={{ margin: "20px 0 10px" }}>Journal Lines</h4><div style={{ display: "grid", gap: "8px" }}>{lines.map((line, index) => <div key={index} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 2fr auto", gap: "8px", alignItems: "center" }}><select className="select dbColor" value={line.accountCode} onChange={(e) => updateLine(index, "accountCode", e.target.value)}><option value="">Select account</option>{accounts.map((a, idx) => <option key={`${a.accountCode || idx}-${idx}`} value={a.accountCode || ""}>{a.accountCode} - {a.accountName}</option>)}</select><input className="input dbColor" type="number" min="0" step="0.01" value={line.debit} onChange={(e) => updateLine(index, "debit", e.target.value)} placeholder="Debit" /><input className="input dbColor" type="number" min="0" step="0.01" value={line.credit} onChange={(e) => updateLine(index, "credit", e.target.value)} placeholder="Credit" /><input className="input dbColor" value={line.description} onChange={(e) => updateLine(index, "description", e.target.value)} placeholder="Line description" /><button type="button" className="submit lColor1 cancel-button" style={{ width: "auto", padding: "6px 10px" }} onClick={() => removeLine(index)} disabled={lines.length <= 2}>x</button></div>)}</div><div style={{ marginTop: "10px" }}><button type="button" className="submit" style={{ width: "auto", padding: "6px 12px" }} onClick={addLine}>Add Line</button></div><div style={{ marginTop: "12px", fontWeight: 600 }}>Total Debit: {totals.debit.toFixed(2)} | Total Credit: {totals.credit.toFixed(2)} | {Math.abs(totals.debit - totals.credit) < 0.01 ? "Balanced" : "Not Balanced"}</div>{errors.lines && <span className="error">{errors.lines}</span>}{errors.balance && <span className="error">{errors.balance}</span>}{errors.submit && <span className="error">{errors.submit}</span>}<div className="formRowSubmit"><button className="submit pbColor lColor1" type="button" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save Journal"}</button><button className="submit lColor1 cancel-button" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button></div></form><div onClick={() => params.setForm(false)}><Overlay /></div></section>;
-}
+  if (!params.form) return null;
 
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };
+  return <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={() => params.setForm(false)}><div className="inv-modal" style={{ maxWidth: 1040 }} onClick={(e) => e.stopPropagation()}><div className="inv-modal-header"><div className="inv-modal-header-left"><div><h3 className="inv-modal-title">Create Manual Journal</h3><p className="inv-modal-subtitle">Capture a balanced journal entry with clean line-level accounting.</p></div></div><button type="button" className="inv-modal-close" onClick={() => params.setForm(false)} aria-label="Close">x</button></div><form onSubmit={(e) => e.preventDefault()}><div className="inv-modal-body"><div className="inv-form-section"><div className="inv-form-section-title"><span className="inv-form-section-title-text">Journal Header</span><div className="inv-form-section-line" /></div><div className="inv-form-grid"><div className="inv-field"><label className="inv-label inv-label-req">Journal Date</label><input type="date" className="inv-input" value={journalDate} onChange={(e) => setJournalDate(e.target.value)} />{errors.journalDate && <span className="inv-error-msg">{errors.journalDate}</span>}</div><div className="inv-field"><label className="inv-label">Fund</label><select className="inv-select" value={fundId} onChange={(e) => setFundId(e.target.value)}><option value="">No fund</option>{funds.map((f) => <option key={f.id} value={f.id}>{f.fundName || f.fundCode || `Fund ${f.id}`}</option>)}</select></div><div className="inv-form-col-span-2 inv-field"><label className="inv-label">Description</label><input className="inv-input" value={description} onChange={(e) => setDescription(e.target.value)} /></div></div></div><div className="inv-form-section"><div className="inv-form-section-title"><span className="inv-form-section-title-text">Journal Lines</span><div className="inv-form-section-line" /></div><div style={{ display: "grid", gap: 10 }}>{lines.map((line, index) => <div key={index} style={{ display: "grid", gridTemplateColumns: "minmax(220px, 2fr) repeat(3, minmax(0, 1fr)) auto", gap: "8px", alignItems: "center" }}><select className="inv-select" value={line.accountCode} onChange={(e) => updateLine(index, "accountCode", e.target.value)}><option value="">Select account</option>{accounts.map((a, idx) => <option key={`${a.accountCode || idx}-${idx}`} value={a.accountCode || ""}>{a.accountCode} - {a.accountName}</option>)}</select><input className="inv-input" type="number" min="0" step="0.01" value={line.debit} onChange={(e) => updateLine(index, "debit", e.target.value)} placeholder="Debit" /><input className="inv-input" type="number" min="0" step="0.01" value={line.credit} onChange={(e) => updateLine(index, "credit", e.target.value)} placeholder="Credit" /><input className="inv-input" value={line.description} onChange={(e) => updateLine(index, "description", e.target.value)} placeholder="Line description" /><button type="button" className="inv-action-btn inv-action-btn-danger" onClick={() => removeLine(index)} disabled={lines.length <= 2}>Remove</button></div>)}</div><div style={{ display: "flex", gap: 10, marginTop: 12, flexWrap: "wrap" }}><button type="button" className="inv-action-btn inv-action-btn-primary" onClick={addLine}>Add Line</button><div className="inv-stats-pill" style={{ marginLeft: "auto" }}>Debit: {totals.debit.toFixed(2)} | Credit: {totals.credit.toFixed(2)} | {Math.abs(totals.debit - totals.credit) < 0.01 ? "Balanced" : "Not Balanced"}</div></div>{errors.lines && <span className="inv-error-msg">{errors.lines}</span>}{errors.balance && <span className="inv-error-msg">{errors.balance}</span>}{errors.submit && <span className="inv-submit-error">{errors.submit}</span>}</div></div><div className="inv-modal-footer"><button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button><button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}><span className="inv-btn-submit-accent"></span>{isSubmitting ? "Saving..." : "Save Journal"}</button></div></form></div></section>;
+}

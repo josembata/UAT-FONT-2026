@@ -1,11 +1,9 @@
 import { useState, useEffect } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
 import useSystemModules from "../../../hooks/master_setup/useSystemModules";
 import type { SystemModule, CreateModuleDTO } from "../../../hooks/master_setup/useSystemModules";
 import type { PaginationState } from "../../../shared/utils/pagination";
-import { DataTable, TableContainer, SearchInput, Pagination, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
+import { DataTable, Pagination, type Column } from "../DataTable";
 
 interface FormProps {
   params: {
@@ -31,24 +29,6 @@ interface DataProps {
     onPageSizeChange: (size: number) => void;
   };
 }
-
-const showTransitionAnime: React.CSSProperties = {
-  position: "fixed",
-  top: "0px",
-  left: "0px",
-  opacity: 1,
-  pointerEvents: "auto",
-  transition: "all 0.3s ease-out",
-};
-
-const hideTransitionAnime: React.CSSProperties = {
-  position: "fixed",
-  top: "500px",
-  left: "50px",
-  opacity: 0,
-  pointerEvents: "none",
-  transition: "all 0.3s ease-out",
-};
 
 export default function SystemModulesForm() {
   const { 
@@ -96,16 +76,6 @@ export default function SystemModulesForm() {
     setEditingModule(module);
     setForm(true);
   };
-
-  if (loading && modules.length === 0) {
-    return (
-      <div className="table-container">
-        <div style={{ textAlign: 'center', padding: '40px' }}>
-          <p>Loading system modules...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div style={{ position: "relative" }}>
@@ -169,53 +139,47 @@ function Data({ params }: DataProps) {
   const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
 
   return (
-    <div className="p-0">
-      <TableContainer
-        title="System Modules"
-        stats={
-          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
-            <ImStatsBars className="h-4 w-4" />
-            <span className="text-sm font-semibold">
-              {params.modules.length} on this page of {params.pagination.totalElements} Modules
-            </span>
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">System Modules</div>
+          <div className="inv-toolbar-sub">Master Setup</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{params.modules.length} / {params.pagination.totalElements}</span>
           </div>
-        }
-        actions={
-          <>
-            <SearchInput
-              value={params.query}
-              onChange={params.setQuery}
-              placeholder="Search modules..."
-            />
-            <RefreshButton
-              onClick={params.onRefresh}
-              loading={params.loading}
-            />
-            <CreateButton onClick={params.onOpenCreate}>
-              Create Module
-            </CreateButton>
-          </>
-        }
-      >
-        <DataTable
-          data={params.modules}
-          columns={columns}
-          rowKey="id"
-          loading={params.loading}
-          onEdit={params.onEdit}
-          onDelete={(row) => params.onDelete(row.id)}
-          emptyMessage="No modules found"
-        />
-
-        <Pagination
-          currentPage={params.pagination.page + 1}
-          totalPages={totalPages}
-          pageSize={params.pagination.size}
-          totalItems={params.pagination.totalElements}
-          onPageChange={(page) => params.onPageChange(page - 1)}
-          onPageSizeChange={params.onPageSizeChange}
-        />
-      </TableContainer>
+          <div className="inv-search-wrap">
+            <input className="inv-search" value={params.query} onChange={(e) => params.setQuery(e.target.value)} placeholder="Search modules..." />
+          </div>
+          <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
+            <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
+          </button>
+          <button type="button" className="inv-btn-create" onClick={params.onOpenCreate}>
+            <span className="inv-btn-create-icon">+</span>
+            Create Module
+          </button>
+        </div>
+      </div>
+      <DataTable
+        data={params.modules}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={params.pagination.page * params.pagination.size + 1}
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No modules found"
+      />
+      <Pagination
+        currentPage={params.pagination.page + 1}
+        totalPages={totalPages}
+        pageSize={params.pagination.size}
+        totalItems={params.pagination.totalElements}
+        onPageChange={(page) => params.onPageChange(page - 1)}
+        onPageSizeChange={params.onPageSizeChange}
+      />
     </div>
   );
 }
@@ -308,93 +272,49 @@ function Form({ params, onSave, editingModule, setEditingModule }: FormExtendedP
     }
   };
 
+  if (!params.form) return null;
   return (
-    <section style={
-      params.form
-        ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1 }
-        : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-    }>
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: '20px', textAlign: 'center', color: '#333' }}>
-          {editingModule ? 'Edit System Module' : 'Add System Module'}
-        </h3>
-
-        <div className="formRow">
-          <label className="label">Module Code *</label>
-          <input
-            name="moduleCode"
-            value={formData.moduleCode}
-            onChange={handleChange}
-            className="input dbColor"
-            placeholder="e.g., USR_MGT"
-            maxLength={50}
-            style={{ textTransform: 'uppercase' }}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.moduleCode && <span className="error">{errors.moduleCode}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Module Name *</label>
-          <input
-            name="moduleName"
-            value={formData.moduleName}
-            onChange={handleChange}
-            className="input dbColor"
-            placeholder="e.g., User Management"
-            maxLength={100}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.moduleName && <span className="error">{errors.moduleName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Description</label>
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            className="input dbColor"
-            placeholder="Describe the module's purpose..."
-            rows={4}
-            disabled={isSubmitting}
-          />
-        </div>
-
-        {errors.submit && (
-          <div style={{ width: "100%", display: 'flex', marginBottom: '10px' }}>
-            <span className="error">{errors.submit}</span>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { setEditingModule(null); params.setForm(false); } }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingModule ? "Edit System Module" : "New System Module"}</div>
+              <div className="inv-modal-subtitle">Define module identity and descriptive context for system navigation.</div>
+            </div>
           </div>
-        )}
-
-        <div className="formRowSubmit">
-          <button
-            type="button"
-            className="submit pbColor lColor1"
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? 'Saving...' : (editingModule ? 'Update Module' : 'Create Module')}
-          </button>
-
-          <button
-            type="button"
-            className="submit lColor1 cancel-button"
-            onClick={() => { setEditingModule(null); params.setForm(false); }}
-            disabled={isSubmitting}
-          >
-            Cancel
+          <button className="inv-modal-close" onClick={() => { setEditingModule(null); params.setForm(false); }}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Module Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Module Code</label>
+                <input name="moduleCode" value={formData.moduleCode} onChange={handleChange} className={`inv-input${errors.moduleCode ? " inv-input-error" : ""}`} placeholder="e.g., USR_MGT" maxLength={50} style={{ textTransform: "uppercase" }} disabled={isSubmitting} />
+                {errors.moduleCode && <span className="inv-error-msg">{errors.moduleCode}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Module Name</label>
+                <input name="moduleName" value={formData.moduleName} onChange={handleChange} className={`inv-input${errors.moduleName ? " inv-input-error" : ""}`} placeholder="e.g., User Management" maxLength={100} disabled={isSubmitting} />
+                {errors.moduleName && <span className="inv-error-msg">{errors.moduleName}</span>}
+              </div>
+              <div className="inv-field inv-form-col-span-2">
+                <label className="inv-label">Description</label>
+                <textarea name="description" value={formData.description} onChange={handleChange} className="inv-textarea" placeholder="Describe the module's purpose..." rows={4} disabled={isSubmitting} />
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => { setEditingModule(null); params.setForm(false); }} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? "Saving..." : (editingModule ? "Update Module" : "Create Module")}
           </button>
         </div>
-      </form>
-
-      <div onClick={() => { setEditingModule(null); params.setForm(false); }}>
-        <Overlay />
       </div>
-    </section>
+    </div>
   );
 }

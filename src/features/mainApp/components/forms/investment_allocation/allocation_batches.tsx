@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import "../table.css";
 import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
-import { FaCalculator, FaEye } from "react-icons/fa";
+import { FaArrowTrendUp, FaRegEye } from "react-icons/fa6";
+import { HiOutlineChartBarSquare, HiOutlinePresentationChartLine } from "react-icons/hi2";
 import useFunds from "../../../hooks/funds/useFunds";
 import useInvestmentAllocations, {
   type AllocationBatchDetail,
@@ -13,6 +11,7 @@ import useInvestmentAllocations, {
   type InvestmentAllocationStrategy,
 } from "../../../hooks/investment_allocation/useInvestmentAllocations";
 import useFundPortfolioPositions, { type FundPortfolioPosition } from "../../../hooks/transactions/useFundPortfolioPositions";
+import { Badge, DataTable as SharedDataTable, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -174,7 +173,7 @@ export default function AllocationBatchesForm() {
 
   return (
     <div style={{ position: "relative" }}>
-      <DataTable
+      <AllocationBatchesTable
         batches={batches}
         funds={funds}
         loading={loading}
@@ -194,26 +193,13 @@ export default function AllocationBatchesForm() {
   );
 }
 
-function DataTable({ batches, funds, loading, error, form, setForm, filterStatus, setFilterStatus, onDelete, onApply, onRefresh, onView }: { batches: AllocationBatchSummary[]; funds: Array<{ id: number; fundName?: string; fundCode?: string; baseCurrency?: { currencyCode?: string } | null }>; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; filterStatus: string; setFilterStatus: (val: string) => void; onDelete: (id: number) => Promise<void>; onApply: (id: number) => Promise<void>; onRefresh: () => Promise<AllocationBatchSummary[]>; onView: (batch: AllocationBatchSummary) => Promise<void> }) {
-  const [sortField, setSortField] = useState<keyof AllocationBatchSummary>("allocationDate");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+function AllocationBatchesTable({ batches, funds, loading, error, form, setForm, filterStatus, setFilterStatus, onDelete, onApply, onRefresh, onView }: { batches: AllocationBatchSummary[]; funds: Array<{ id: number; fundName?: string; fundCode?: string; baseCurrency?: { currencyCode?: string } | null }>; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; filterStatus: string; setFilterStatus: (val: string) => void; onDelete: (id: number) => Promise<void>; onApply: (id: number) => Promise<void>; onRefresh: () => Promise<AllocationBatchSummary[]>; onView: (batch: AllocationBatchSummary) => Promise<void> }) {
   const [searchTerm, setSearchTerm] = useState("");
-
-  const SortIcon = ({ field }: { field: keyof AllocationBatchSummary }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
 
   const filtered = batches.filter((row) => {
     const matchesSearch = [row.fundName || "", row.strategy || "", row.status || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase());
     const matchesFilter = filterStatus === "all" || row.status === filterStatus;
     return matchesSearch && matchesFilter;
-  });
-
-  const sorted = [...filtered].sort((a, b) => {
-    const av = a[sortField];
-    const bv = b[sortField];
-    if (typeof av === "number" && typeof bv === "number") {
-      return sortDirection === "asc" ? av - bv : bv - av;
-    }
-    return sortDirection === "asc" ? String(av ?? "").localeCompare(String(bv ?? "")) : String(bv ?? "").localeCompare(String(av ?? ""));
   });
 
   const resolveCurrencyCode = (fundId: number | null) => funds.find((fund) => fund.id === fundId)?.baseCurrency?.currencyCode || "USD";
@@ -225,64 +211,68 @@ function DataTable({ batches, funds, loading, error, form, setForm, filterStatus
     }
   };
 
+  const columns: Column<AllocationBatchSummary>[] = [
+    { key: "fundName", label: "Fund", sortable: true, render: (value) => <strong>{String(value || "-")}</strong> },
+    { key: "allocationDate", label: "Date", sortable: true },
+    { key: "strategy", label: "Strategy", sortable: true, render: (value) => strategyLabel(value as InvestmentAllocationStrategy) },
+    { key: "status", label: "Status", sortable: true, render: (value) => <Badge variant={String(value) === "APPLIED" ? "success" : "warning"}>{String(value || "-")}</Badge> },
+    { key: "totalAmount", label: "Total", sortable: true, align: "right", render: (value, row) => formatCurrency(Number(value || 0), resolveCurrencyCode(row.fundId)) },
+    { key: "amountAllocated", label: "Allocated", sortable: true, align: "right", render: (value, row) => formatCurrency(Number(value || 0), resolveCurrencyCode(row.fundId)) },
+    { key: "amountUnallocated", label: "Unallocated", sortable: true, align: "right", render: (value, row) => formatCurrency(Number(value || 0), resolveCurrencyCode(row.fundId)) },
+    { key: "createdAt", label: "Created", sortable: true, render: (value) => formatDateTime(String(value || "")) },
+    { key: "appliedAt", label: "Applied", sortable: true, render: (value) => formatDateTime(String(value || "")) },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      render: (_, row) => (
+        <div className="inv-action-rail">
+          <button type="button" className="inv-action-btn inv-action-btn-primary" title="View Details" onClick={() => void onView(row)}><FaRegEye /><span>View</span></button>
+          {row.status === "PREVIEWED" && <button type="button" className="inv-action-btn inv-action-btn-success" title="Apply Allocation" onClick={() => void onApply(row.id)}><FaArrowTrendUp /><span>Apply</span></button>}
+          <button type="button" className="inv-action-btn inv-action-btn-danger" title="Delete" onClick={() => void onDelete(row.id)}><RiDeleteBin5Line /><span>Delete</span></button>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading"><span>Allocation Batches</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {batches.length} Batches</span></span></h2>
-        <div className="top-sub-container-right">
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Allocation Batches</div>
+          <div className="inv-toolbar-sub">Investment Allocation</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{filtered.length} / {batches.length}</span>
+          </div>
+          <div className="inv-search-wrap">
+            <input className="inv-search" type="text" placeholder="Search allocation batches..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
+          <button type="button" className="inv-action-btn inv-action-btn-neutral" onClick={() => void onRefresh()} disabled={loading}>
+            <span>{loading ? "Refreshing..." : "Refresh"}</span>
+          </button>
           <Button params={{ form, setForm }} />
-          <button className="submit-btn" onClick={() => void onRefresh()} style={{ marginLeft: "10px", backgroundColor: "#64748b" }} disabled={loading}>{loading ? "Refreshing..." : "Refresh"}</button>
-          <div className="table-search"><input type="text" placeholder="Search batches..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px", flexWrap: "wrap" }}>
-        <button onClick={() => setFilterStatus("all")} className={filterStatus === "all" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>All</button>
-        <button onClick={() => setFilterStatus("PREVIEWED")} className={filterStatus === "PREVIEWED" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>Previewed</button>
-        <button onClick={() => setFilterStatus("APPLIED")} className={filterStatus === "APPLIED" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>Applied</button>
+      <div style={{ display: "flex", gap: "10px", padding: "0 16px 16px", flexWrap: "wrap" }}>
+        <button onClick={() => setFilterStatus("all")} className="inv-action-btn inv-action-btn-primary">All</button>
+        <button onClick={() => setFilterStatus("PREVIEWED")} className="inv-action-btn inv-action-btn-secondary">Previewed</button>
+        <button onClick={() => setFilterStatus("APPLIED")} className="inv-action-btn inv-action-btn-success">Applied</button>
       </div>
 
-      {error && <div style={{ color: "#ef4444", marginBottom: "10px" }}>{error}</div>}
+      {error && <div style={{ color: "#ef4444", margin: "0 16px 10px" }}>{error}</div>}
 
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => { setSortField("fundName"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Fund <SortIcon field="fundName" /></th>
-            <th onClick={() => { setSortField("allocationDate"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Date <SortIcon field="allocationDate" /></th>
-            <th onClick={() => { setSortField("strategy"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Strategy <SortIcon field="strategy" /></th>
-            <th onClick={() => { setSortField("status"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Status <SortIcon field="status" /></th>
-            <th onClick={() => { setSortField("totalAmount"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Total <SortIcon field="totalAmount" /></th>
-            <th onClick={() => { setSortField("amountAllocated"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Allocated <SortIcon field="amountAllocated" /></th>
-            <th>Unallocated</th>
-            <th onClick={() => { setSortField("createdAt"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Created <SortIcon field="createdAt" /></th>
-            <th onClick={() => { setSortField("appliedAt"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Applied <SortIcon field="appliedAt" /></th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.fundName || "-"}</strong></td>
-              <td>{row.allocationDate}</td>
-              <td>{strategyLabel(row.strategy)}</td>
-              <td><span className={row.status === "APPLIED" ? "is-active" : "is-deactive"}>{row.status}</span></td>
-              <td>{formatCurrency(row.totalAmount, resolveCurrencyCode(row.fundId))}</td>
-              <td>{formatCurrency(row.amountAllocated, resolveCurrencyCode(row.fundId))}</td>
-              <td>{formatCurrency(row.amountUnallocated, resolveCurrencyCode(row.fundId))}</td>
-              <td>{formatDateTime(row.createdAt)}</td>
-              <td>{formatDateTime(row.appliedAt)}</td>
-              <td>
-                <div className="actions-column" style={{ gap: "6px" }}>
-                  <span className="action-button" title="View Details" onClick={() => void onView(row)} style={{ cursor: "pointer", color: "#3b82f6" }}><FaEye /></span>
-                  {row.status === "PREVIEWED" && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => void onApply(row.id)}>Apply</button>}
-                  <span className="action-button" title="Delete" onClick={() => void onDelete(row.id)} style={{ cursor: "pointer", color: "#ef4444" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sorted.length === 0 && <tr><td colSpan={10} className="no-results">{loading ? "Loading..." : "No allocation batches found"}</td></tr>}
-        </tbody>
-      </table>
+      <SharedDataTable
+        data={filtered}
+        columns={columns}
+        rowKey="id"
+        loading={loading}
+        serialNumberStart={1}
+        emptyMessage="No allocation batches found"
+      />
     </div>
   );
 }
@@ -435,121 +425,174 @@ function CreateForm({ params, funds, onPreview, onOpenPreview }: FormProps & { f
     }
   };
 
+  if (!params.form) return null;
+
   return (
-    <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}>
-      <form className="form" onSubmit={(e) => e.preventDefault()} style={{ maxHeight: "90vh", overflowY: "auto" }}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}><FaCalculator style={{ marginRight: "8px" }} />Create Allocation Batch</h3>
+    <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" style={{ maxWidth: 1080 }} onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">New Allocation Batch</div>
+              <div className="inv-modal-subtitle">Build a preview-ready allocation plan for a selected fund and trade date.</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" onClick={() => params.setForm(false)}>×</button>
+        </div>
 
-        <div className="formRow"><label className="label">Fund *</label><select className="select dbColor" name="fundId" value={formData.fundId} onChange={handleChange} disabled={isSubmitting}><option value="">Select Fund</option>{funds.map((fund) => <option key={fund.id} value={fund.id}>{fund.fundName || fund.fundCode || `Fund ${fund.id}`}</option>)}</select></div>
-        {errors.fundId && <span className="error">{errors.fundId}</span>}
-
-        <div className="formRow"><label className="label">Allocation Date *</label><input type="date" className="input dbColor" name="allocationDate" value={formData.allocationDate} onChange={handleChange} disabled={isSubmitting} /></div>
-        {errors.allocationDate && <span className="error">{errors.allocationDate}</span>}
-
-        <div className="formRow"><label className="label">Strategy *</label><select className="select dbColor" name="strategy" value={formData.strategy} onChange={handleChange} disabled={isSubmitting}>{strategies.map((strategy) => <option key={strategy.value} value={strategy.value}>{strategy.label}</option>)}</select></div>
-
-        <div className="formRow"><label className="label">Total Amount *</label><input type="number" className="input dbColor" name="totalAmount" value={formData.totalAmount} onChange={handleChange} min="0" step="0.01" disabled={isSubmitting} /></div>
-        {errors.totalAmount && <span className="error">{errors.totalAmount}</span>}
-
-        <div className="formRow"><label className="label">Cash Reserve</label><input type="number" className="input dbColor" name="cashReserveAmount" value={formData.cashReserveAmount} onChange={handleChange} min="0" step="0.01" disabled={isSubmitting} /></div>
-
-        <div className="formRow"><label className="label">Max Position Weight %</label><input type="number" className="input dbColor" name="maxPositionWeightPct" value={formData.maxPositionWeightPct} onChange={handleChange} min="0" max="100" step="0.01" disabled={isSubmitting} /></div>
-        {errors.maxPositionWeightPct && <span className="error">{errors.maxPositionWeightPct}</span>}
-
-        {formData.fundId && formData.allocationDate && (
-          <div style={{ marginTop: "10px", marginBottom: "14px", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "12px", backgroundColor: "#f8fafc" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "10px", flexWrap: "wrap" }}>
-              <div>
-                <strong style={{ color: "#0f172a" }}>Allocation universe</strong>
-                <div style={{ fontSize: "12px", color: "#64748b" }}>Latest asset positions for the selected fund and date. Enter target percentages directly for custom allocations.</div>
+        <form onSubmit={(e) => e.preventDefault()}>
+          <div className="inv-modal-body">
+            <div className="inv-form-section">
+              <div className="inv-form-section-title">
+                <span className="inv-form-section-title-text">Batch Setup</span>
+                <div className="inv-form-section-line" />
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
-                <span style={{ fontSize: "12px", color: "#475569" }}>{positionsLoading ? "Loading positions..." : `${allocationCandidates.length} asset positions`}</span>
-                <button type="button" className="submit" style={{ width: "auto", padding: "6px 10px", fontSize: "12px" }} onClick={setEqualTargetWeights} disabled={isSubmitting || allocationCandidates.length === 0}>Equal Split</button>
-                <button type="button" className="submit" style={{ width: "auto", padding: "6px 10px", fontSize: "12px", backgroundColor: "#e2e8f0", color: "#0f172a" }} onClick={clearTargetWeights} disabled={isSubmitting || Object.keys(targetWeights).length === 0}>Clear</button>
+              <div className="inv-form-grid">
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Fund</label>
+                  <select className={`inv-select${errors.fundId ? " inv-input-error" : ""}`} name="fundId" value={formData.fundId} onChange={handleChange} disabled={isSubmitting}>
+                    <option value="">Select Fund</option>
+                    {funds.map((fund) => <option key={fund.id} value={fund.id}>{fund.fundName || fund.fundCode || `Fund ${fund.id}`}</option>)}
+                  </select>
+                  {errors.fundId && <span className="inv-error-msg">{errors.fundId}</span>}
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Allocation Date</label>
+                  <input type="date" className={`inv-input${errors.allocationDate ? " inv-input-error" : ""}`} name="allocationDate" value={formData.allocationDate} onChange={handleChange} disabled={isSubmitting} />
+                  {errors.allocationDate && <span className="inv-error-msg">{errors.allocationDate}</span>}
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Strategy</label>
+                  <select className="inv-select" name="strategy" value={formData.strategy} onChange={handleChange} disabled={isSubmitting}>
+                    {strategies.map((strategy) => <option key={strategy.value} value={strategy.value}>{strategy.label}</option>)}
+                  </select>
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Total Amount</label>
+                  <input type="number" className={`inv-input${errors.totalAmount ? " inv-input-error" : ""}`} name="totalAmount" value={formData.totalAmount} onChange={handleChange} min="0" step="0.01" disabled={isSubmitting} />
+                  {errors.totalAmount && <span className="inv-error-msg">{errors.totalAmount}</span>}
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label">Cash Reserve</label>
+                  <input type="number" className="inv-input" name="cashReserveAmount" value={formData.cashReserveAmount} onChange={handleChange} min="0" step="0.01" disabled={isSubmitting} />
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label">Max Position Weight %</label>
+                  <input type="number" className={`inv-input${errors.maxPositionWeightPct ? " inv-input-error" : ""}`} name="maxPositionWeightPct" value={formData.maxPositionWeightPct} onChange={handleChange} min="0" max="100" step="0.01" disabled={isSubmitting} />
+                  {errors.maxPositionWeightPct && <span className="inv-error-msg">{errors.maxPositionWeightPct}</span>}
+                </div>
               </div>
             </div>
 
-            {formData.strategy === "CUSTOM_TARGET" && (
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "10px", fontSize: "12px", color: "#475569" }}>
-                <span>Total assigned: <strong style={{ color: isTotalOverAllocated ? "#dc2626" : isTotalUnderAllocated ? "#d97706" : "#16a34a" }}>{totalAssignedWeight.toFixed(2)}%</strong></span>
-                <span>Remaining: <strong style={{ color: 100 - totalAssignedWeight < 0 ? "#dc2626" : "#475569" }}>{formatSignedPercent(100 - totalAssignedWeight)}</strong></span>
+            {formData.fundId && formData.allocationDate && (
+              <div className="inv-form-section">
+                <div className="inv-form-section-title">
+                  <span className="inv-form-section-title-text">Allocation Universe</span>
+                  <div className="inv-form-section-line" />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "12px", flexWrap: "wrap" }}>
+                  <div className="inv-static-note" style={{ margin: 0, padding: 0, background: "transparent", border: 0 }}>
+                    Latest asset positions for the selected fund and date. Enter target percentages directly for custom allocations.
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    <span style={{ fontSize: "12px", color: "var(--inv-ink-500)" }}>{positionsLoading ? "Loading positions..." : `${allocationCandidates.length} asset positions`}</span>
+                    <button type="button" className="inv-action-btn inv-action-btn-primary" onClick={setEqualTargetWeights} disabled={isSubmitting || allocationCandidates.length === 0}>Equal Split</button>
+                    <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={clearTargetWeights} disabled={isSubmitting || Object.keys(targetWeights).length === 0}>Clear</button>
+                  </div>
+                </div>
+
+                {formData.strategy === "CUSTOM_TARGET" && (
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "10px", fontSize: "12px", color: "var(--inv-ink-500)" }}>
+                    <span>Total assigned: <strong style={{ color: isTotalOverAllocated ? "#dc2626" : isTotalUnderAllocated ? "#d97706" : "#16a34a" }}>{totalAssignedWeight.toFixed(2)}%</strong></span>
+                    <span>Remaining: <strong style={{ color: 100 - totalAssignedWeight < 0 ? "#dc2626" : "var(--inv-ink-700)" }}>{formatSignedPercent(100 - totalAssignedWeight)}</strong></span>
+                  </div>
+                )}
+
+                {formData.strategy === "CUSTOM_TARGET" && isTotalOverAllocated && <div className="inv-submit-error" style={{ marginBottom: "10px" }}>Assigned weights exceed 100%. Reduce one or more targets before preview.</div>}
+                {formData.strategy === "CUSTOM_TARGET" && !isTotalOverAllocated && isTotalUnderAllocated && <div className="inv-static-note" style={{ marginBottom: "10px" }}>Assigned weights are below 100%. Preview will normalize entered targets across selected positions.</div>}
+                {formData.strategy === "CUSTOM_TARGET" && hasMaxWeightBreach && maxAllowedWeight != null && <div className="inv-submit-error" style={{ marginBottom: "10px" }}>One or more targets exceed the configured max position weight of {maxAllowedWeight.toFixed(2)}%.</div>}
+                {formData.strategy === "CUSTOM_TARGET" && allocatableAmount > 0 && <div className="inv-static-note" style={{ marginBottom: "10px" }}>Projected allocations below are based on an investable amount of <strong>{allocatableAmount.toFixed(2)}</strong> after cash reserve.</div>}
+
+                <div style={{ display: "grid", gap: "10px" }}>
+                  {allocationCandidates.map((position) => {
+                    const key = positionAllocationKey(position);
+                    const effectiveWeight = normalizedPreviewWeights[key] || 0;
+                    const projectedAllocation = allocatableAmount > 0 ? Number((allocatableAmount * effectiveWeight).toFixed(2)) : 0;
+                    const projectedUnits = position.price > 0 ? projectedAllocation / position.price : 0;
+                    const currentMarketValue = position.marketValue != null ? position.marketValue : position.quantity * position.price;
+                    const projectedMarketValue = currentMarketValue + projectedAllocation;
+                    const hasRowError = rowValidation[key]?.invalid || rowValidation[key]?.exceedsMax;
+
+                    return (
+                      <div key={position.id} style={{ width: "100%", textAlign: "left", padding: "12px 14px", border: hasRowError ? "1px solid #fca5a5" : "1px solid var(--inv-border)", backgroundColor: hasRowError ? "#fef2f2" : "var(--inv-surface-raised)", color: "var(--inv-ink-900)", borderRadius: "var(--inv-r-lg)" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+                          <span style={{ fontWeight: 700 }}>{positionAllocationLabel(position)}</span>
+                          <span style={{ color: "var(--inv-teal-500)", fontSize: "12px" }}>{key}</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", fontSize: "12px", color: "var(--inv-ink-500)", marginTop: "4px" }}>
+                          <span>{positionAllocationMeta(position) || "Manual position"}</span>
+                          <span>MV {currentMarketValue.toFixed(2)}</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", alignItems: "center", marginTop: "10px" }}>
+                          <span style={{ fontSize: "12px", color: "var(--inv-ink-500)" }}>Target weight %</span>
+                          <input
+                            type="number"
+                            className={`inv-input${hasRowError ? " inv-input-error" : ""}`}
+                            min="0"
+                            step="0.01"
+                            value={targetWeights[key] || ""}
+                            onChange={(event) => updateTargetWeight(position, event.target.value)}
+                            disabled={isSubmitting || formData.strategy !== "CUSTOM_TARGET"}
+                            style={{ width: "140px", margin: 0 }}
+                          />
+                        </div>
+                        {formData.strategy === "CUSTOM_TARGET" && (
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "8px", marginTop: "10px", fontSize: "12px" }}>
+                            <div><span style={{ color: "var(--inv-ink-500)" }}>Effective Weight</span><div>{(effectiveWeight * 100).toFixed(2)}%</div></div>
+                            <div><span style={{ color: "var(--inv-ink-500)" }}>Projected Allocate</span><div>{projectedAllocation.toFixed(2)}</div></div>
+                            <div><span style={{ color: "var(--inv-ink-500)" }}>Projected Units</span><div>{projectedUnits.toFixed(4)}</div></div>
+                            <div><span style={{ color: "var(--inv-ink-500)" }}>Projected MV</span><div>{projectedMarketValue.toFixed(2)}</div></div>
+                          </div>
+                        )}
+                        {hasRowError && (
+                          <div className="inv-error-msg" style={{ marginTop: "8px" }}>
+                            {rowValidation[key]?.invalid && "Enter a valid non-negative percentage."}
+                            {!rowValidation[key]?.invalid && rowValidation[key]?.exceedsMax && maxAllowedWeight != null && `Target exceeds max position weight of ${maxAllowedWeight.toFixed(2)}%.`}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {!positionsLoading && allocationCandidates.length === 0 && <div className="inv-static-note">No asset positions found for the selected fund and allocation date.</div>}
+                </div>
               </div>
             )}
 
-            {formData.strategy === "CUSTOM_TARGET" && isTotalOverAllocated && <div style={{ fontSize: "12px", color: "#dc2626", marginBottom: "10px" }}>Assigned weights exceed 100%. Reduce one or more targets before preview.</div>}
-            {formData.strategy === "CUSTOM_TARGET" && !isTotalOverAllocated && isTotalUnderAllocated && <div style={{ fontSize: "12px", color: "#d97706", marginBottom: "10px" }}>Assigned weights are below 100%. Preview will normalize entered targets across selected positions.</div>}
-            {formData.strategy === "CUSTOM_TARGET" && hasMaxWeightBreach && maxAllowedWeight != null && <div style={{ fontSize: "12px", color: "#dc2626", marginBottom: "10px" }}>One or more targets exceed the configured max position weight of {maxAllowedWeight.toFixed(2)}%.</div>}
-            {formData.strategy === "CUSTOM_TARGET" && allocatableAmount > 0 && <div style={{ fontSize: "12px", color: "#475569", marginBottom: "10px" }}>Projected allocations below are based on an investable amount of <strong>{allocatableAmount.toFixed(2)}</strong> after cash reserve.</div>}
-
-            <div style={{ display: "grid", gap: "8px" }}>
-              {allocationCandidates.map((position) => {
-                const key = positionAllocationKey(position);
-                const effectiveWeight = normalizedPreviewWeights[key] || 0;
-                const projectedAllocation = allocatableAmount > 0 ? Number((allocatableAmount * effectiveWeight).toFixed(2)) : 0;
-                const projectedUnits = position.price > 0 ? projectedAllocation / position.price : 0;
-                const currentMarketValue = position.marketValue != null ? position.marketValue : position.quantity * position.price;
-                const projectedMarketValue = currentMarketValue + projectedAllocation;
-                return (
-                <div
-                  key={position.id}
-                  style={{ width: "100%", textAlign: "left", padding: "10px 12px", border: rowValidation[key]?.invalid || rowValidation[key]?.exceedsMax ? "1px solid #fca5a5" : "1px solid #cbd5e1", backgroundColor: rowValidation[key]?.invalid || rowValidation[key]?.exceedsMax ? "#fef2f2" : "#fff", color: "#0f172a", borderRadius: "8px" }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
-                    <span>{positionAllocationLabel(position)}</span>
-                    <span style={{ color: "#2563eb", fontSize: "12px" }}>{key}</span>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
-                    <span>{positionAllocationMeta(position) || "Manual position"}</span>
-                    <span>MV {currentMarketValue.toFixed(2)}</span>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", alignItems: "center", marginTop: "8px" }}>
-                    <span style={{ fontSize: "12px", color: "#64748b" }}>Target weight %</span>
-                    <input
-                      type="number"
-                      className="input dbColor"
-                      min="0"
-                      step="0.01"
-                      value={targetWeights[key] || ""}
-                      onChange={(event) => updateTargetWeight(position, event.target.value)}
-                      disabled={isSubmitting || formData.strategy !== "CUSTOM_TARGET"}
-                      style={{ width: "140px", margin: 0, borderColor: rowValidation[key]?.invalid || rowValidation[key]?.exceedsMax ? "#dc2626" : undefined }}
-                    />
-                  </div>
-                  {formData.strategy === "CUSTOM_TARGET" && (
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "8px", marginTop: "8px", fontSize: "12px" }}>
-                      <div><span style={{ color: "#64748b" }}>Effective Weight</span><div style={{ color: "#0f172a" }}>{(effectiveWeight * 100).toFixed(2)}%</div></div>
-                      <div><span style={{ color: "#64748b" }}>Projected Allocate</span><div style={{ color: "#0f172a" }}>{projectedAllocation.toFixed(2)}</div></div>
-                      <div><span style={{ color: "#64748b" }}>Projected Units</span><div style={{ color: "#0f172a" }}>{projectedUnits.toFixed(4)}</div></div>
-                      <div><span style={{ color: "#64748b" }}>Projected MV</span><div style={{ color: "#0f172a" }}>{projectedMarketValue.toFixed(2)}</div></div>
-                    </div>
-                  )}
-                  {(rowValidation[key]?.invalid || rowValidation[key]?.exceedsMax) && (
-                    <div style={{ fontSize: "12px", color: "#dc2626", marginTop: "6px" }}>
-                      {rowValidation[key]?.invalid && "Enter a valid non-negative percentage."}
-                      {!rowValidation[key]?.invalid && rowValidation[key]?.exceedsMax && maxAllowedWeight != null && `Target exceeds max position weight of ${maxAllowedWeight.toFixed(2)}%.`}
-                    </div>
-                  )}
-                </div>
-              );})}
-              {!positionsLoading && allocationCandidates.length === 0 && <div style={{ fontSize: "12px", color: "#64748b" }}>No asset positions found for the selected fund and allocation date.</div>}
+            <div className="inv-form-section">
+              <div className="inv-form-section-title">
+                <span className="inv-form-section-title-text">Notes</span>
+                <div className="inv-form-section-line" />
+              </div>
+              {formData.strategy === "CUSTOM_TARGET" && <div className="inv-static-note" style={{ marginBottom: "10px" }}>The grid serializes automatically to the existing backend custom target format using instrument code when available.</div>}
+              {errors.customWeightsInput && <div className="inv-submit-error" style={{ marginBottom: "10px" }}>{errors.customWeightsInput}</div>}
+              <div className="inv-field">
+                <label className="inv-label">Notes</label>
+                <textarea className="inv-textarea" name="notes" value={formData.notes} onChange={handleChange} rows={3} disabled={isSubmitting} />
+              </div>
             </div>
+
+            {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
           </div>
-        )}
 
-        {formData.strategy === "CUSTOM_TARGET" && <span style={{ fontSize: "12px", color: "#64748b", marginTop: "-8px", display: "block" }}>The grid serializes automatically to the existing backend custom target format using instrument code when available.</span>}
-        {errors.customWeightsInput && <span className="error">{errors.customWeightsInput}</span>}
-
-        <div className="formRow"><label className="label">Notes</label><textarea className="input dbColor" name="notes" value={formData.notes} onChange={handleChange} rows={3} disabled={isSubmitting} /></div>
-
-        {errors.submit && <span className="error">{errors.submit}</span>}
-
-        <div className="formRowSubmit" style={{ gap: "10px" }}>
-          <button type="button" className="submit pbColor lColor1" onClick={handlePreview} disabled={isSubmitting || (formData.strategy === "CUSTOM_TARGET" && (hasInvalidTargetValue || hasMaxWeightBreach || isTotalOverAllocated))}>{isSubmitting ? "Previewing..." : "Generate Preview"}</button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
-        </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
+          <div className="inv-modal-footer">
+            <button type="button" className="inv-btn-cancel" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+            <button type="button" className="inv-btn-submit" onClick={handlePreview} disabled={isSubmitting || (formData.strategy === "CUSTOM_TARGET" && (hasInvalidTargetValue || hasMaxWeightBreach || isTotalOverAllocated))}>
+              <span className="inv-btn-submit-accent">+</span>
+              {isSubmitting ? "Previewing..." : "Generate Preview"}
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
   );
 }
@@ -587,6 +630,112 @@ function PreviewModal({ batch, funds, onApply, onClose }: { batch: AllocationBat
   const topCurrentWeight = allocationImpactRows.reduce((max, row) => Math.max(max, row.currentWeight), 0);
   const topProjectedWeight = allocationImpactRows.reduce((max, row) => Math.max(max, row.projectedWeight), 0);
 
+  const impactColumns: Column<(typeof topImpactRows)[number]>[] = [
+    {
+      key: "label",
+      label: "Position",
+      sortable: true,
+      render: (_value, row) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+          <strong>{row.label}</strong>
+          {row.meta ? <span style={{ fontSize: 12, color: "var(--inv-ink-500)" }}>{row.meta}</span> : null}
+        </div>
+      ),
+    },
+    {
+      key: "currentWeight",
+      label: "Before Weight",
+      sortable: true,
+      align: "right",
+      render: (value) => formatPercent(Number(value || 0)),
+    },
+    {
+      key: "projectedWeight",
+      label: "After Weight",
+      sortable: true,
+      align: "right",
+      render: (value) => formatPercent(Number(value || 0)),
+    },
+    {
+      key: "deltaWeight",
+      label: "Delta",
+      sortable: true,
+      align: "center",
+      render: (value) => {
+        const numericValue = Number(value || 0);
+        return (
+          <span className={`inv-impact-delta ${numericValue >= 0 ? "inv-impact-delta-positive" : "inv-impact-delta-negative"}`}>
+            {formatSignedPercent(numericValue)}
+          </span>
+        );
+      },
+    },
+    {
+      key: "projectedMarketValue",
+      label: "Projected MV",
+      sortable: true,
+      align: "right",
+      render: (value) => formatCurrency(Number(value || 0), currencyCode),
+    },
+  ];
+
+  const itemColumns: Column<AllocationBatchDetail["items"][number]>[] = [
+    {
+      key: "positionName",
+      label: "Position",
+      sortable: true,
+      render: (_value, row) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+          <strong>{allocationItemLabel(row)}</strong>
+          {allocationItemMeta(row) ? <span style={{ fontSize: 12, color: "var(--inv-ink-500)" }}>{allocationItemMeta(row)}</span> : null}
+        </div>
+      ),
+    },
+    { key: "positionType", label: "Type", sortable: true },
+    {
+      key: "targetWeightPct",
+      label: "Target Weight",
+      sortable: true,
+      align: "right",
+      render: (value) => formatPercent(Number(value || 0)),
+    },
+    {
+      key: "allocatedAmount",
+      label: "Allocated Amount",
+      sortable: true,
+      align: "right",
+      render: (value) => formatCurrency(Number(value || 0), currencyCode),
+    },
+    {
+      key: "priceUsed",
+      label: "Price",
+      sortable: true,
+      align: "right",
+      render: (value) => formatCurrency(Number(value || 0), currencyCode),
+    },
+    {
+      key: "unitsAllocated",
+      label: "Units",
+      sortable: true,
+      align: "right",
+      render: (value) => Number(value || 0).toFixed(4),
+    },
+    {
+      key: "currentMarketValue",
+      label: "Current MV",
+      sortable: true,
+      align: "right",
+      render: (value) => formatCurrency(Number(value || 0), currencyCode),
+    },
+    {
+      key: "projectedMarketValue",
+      label: "Projected MV",
+      sortable: true,
+      align: "right",
+      render: (value) => formatCurrency(Number(value || 0), currencyCode),
+    },
+  ];
+
   const handleApply = async () => {
     setIsApplying(true);
     try {
@@ -597,116 +746,150 @@ function PreviewModal({ batch, funds, onApply, onClose }: { batch: AllocationBat
   };
 
   return (
-    <section style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.5)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-      <div style={{ backgroundColor: "white", borderRadius: "12px", width: "min(1100px, 95vw)", maxHeight: "90vh", overflowY: "auto", padding: "24px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-          <div>
-            <h3 style={{ margin: 0, color: "#0f172a" }}>Allocation Preview</h3>
-            <p style={{ margin: "6px 0 0", color: "#64748b" }}>{batch.fundName || "-"} | {batch.allocationDate} | {strategyLabel(batch.strategy)}</p>
-          </div>
-          <button type="button" className="submit lColor1 cancel-button" onClick={onClose}>Close</button>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "20px" }}>
-          <div><strong>Total Amount</strong><div>{formatCurrency(batch.totalAmount, currencyCode)}</div></div>
-          <div><strong>Cash Reserve</strong><div>{formatCurrency(batch.cashReserveAmount, currencyCode)}</div></div>
-          <div><strong>Allocated</strong><div>{formatCurrency(batch.amountAllocated, currencyCode)}</div></div>
-          <div><strong>Unallocated</strong><div>{formatCurrency(batch.amountUnallocated, currencyCode)}</div></div>
-          <div><strong>Current Portfolio MV</strong><div>{formatCurrency(currentTotalMarketValue, currencyCode)}</div></div>
-          <div><strong>Projected Portfolio MV</strong><div>{formatCurrency(projectedTotalMarketValue, currencyCode)}</div></div>
-          <div><strong>Top Weight Before</strong><div>{formatPercent(topCurrentWeight)}</div></div>
-          <div><strong>Top Weight After</strong><div>{formatPercent(topProjectedWeight)}</div></div>
-          <div><strong>Status</strong><div>{batch.status}</div></div>
-          <div><strong>Max Weight</strong><div>{batch.maxPositionWeightPct != null ? formatPercent(batch.maxPositionWeightPct) : "-"}</div></div>
-          <div><strong>Created At</strong><div>{batch.createdAt || "-"}</div></div>
-          <div><strong>Applied At</strong><div>{batch.appliedAt || "-"}</div></div>
-        </div>
-
-        {batch.notes && <div style={{ marginBottom: "16px" }}><strong>Notes</strong><div>{batch.notes}</div></div>}
-        {batch.customWeightsInput && <div style={{ marginBottom: "16px" }}><strong>Custom Weights</strong><div>{batch.customWeightsInput}</div></div>}
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "16px", marginBottom: "20px" }}>
-          <div style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "14px", backgroundColor: "#f8fafc" }}>
-            <div style={{ fontWeight: 700, color: "#0f172a", marginBottom: "10px" }}>Before Allocation</div>
-            <div style={{ display: "grid", gap: "8px", fontSize: "13px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}><span style={{ color: "#64748b" }}>Portfolio MV</span><strong>{formatCurrency(currentTotalMarketValue, currencyCode)}</strong></div>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}><span style={{ color: "#64748b" }}>Largest Position</span><strong>{formatPercent(topCurrentWeight)}</strong></div>
+    <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="inv-modal" style={{ maxWidth: 1180 }} onClick={(event) => event.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon">
+              <HiOutlinePresentationChartLine />
+            </div>
+            <div>
+              <div className="inv-modal-title">Allocation Preview</div>
+              <div className="inv-modal-subtitle">{batch.fundName || "-"} | {batch.allocationDate} | {strategyLabel(batch.strategy)}</div>
             </div>
           </div>
-          <div style={{ border: "1px solid #dbeafe", borderRadius: "10px", padding: "14px", backgroundColor: "#eff6ff" }}>
-            <div style={{ fontWeight: 700, color: "#0f172a", marginBottom: "10px" }}>After Allocation</div>
-            <div style={{ display: "grid", gap: "8px", fontSize: "13px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}><span style={{ color: "#64748b" }}>Portfolio MV</span><strong>{formatCurrency(projectedTotalMarketValue, currencyCode)}</strong></div>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}><span style={{ color: "#64748b" }}>Largest Position</span><strong>{formatPercent(topProjectedWeight)}</strong></div>
-            </div>
-          </div>
+          <button className="inv-modal-close" onClick={onClose}>×</button>
         </div>
 
-        <div style={{ marginBottom: "20px" }}>
-          <h4 style={{ margin: "0 0 10px", color: "#0f172a" }}>Concentration Changes</h4>
-          <div style={{ display: "grid", gap: "8px" }}>
-            {topImpactRows.map((row) => (
-              <div key={row.key} style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "12px", backgroundColor: "#fff" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
-                  <div>
-                    <div style={{ color: "#0f172a", fontWeight: 600 }}>{row.label}</div>
-                    {row.meta && <div style={{ color: "#64748b", fontSize: "12px" }}>{row.meta}</div>}
-                  </div>
-                  <div style={{ color: row.deltaWeight >= 0 ? "#2563eb" : "#dc2626", fontWeight: 600 }}>{formatSignedPercent(row.deltaWeight)}</div>
+        <div className="inv-modal-body">
+          <div className="inv-summary-grid">
+            <div className="inv-summary-card">
+              <span className="inv-summary-label">Status</span>
+              <span className="inv-summary-value"><Badge variant={batch.status === "APPLIED" ? "success" : "warning"}>{batch.status}</Badge></span>
+              <span className="inv-summary-meta">Execution state of this batch</span>
+            </div>
+            <div className="inv-summary-card">
+              <span className="inv-summary-label">Total Amount</span>
+              <span className="inv-summary-value">{formatCurrency(batch.totalAmount, currencyCode)}</span>
+              <span className="inv-summary-meta">Gross amount submitted for allocation</span>
+            </div>
+            <div className="inv-summary-card">
+              <span className="inv-summary-label">Allocated</span>
+              <span className="inv-summary-value">{formatCurrency(batch.amountAllocated, currencyCode)}</span>
+              <span className="inv-summary-meta">Capital routed into eligible positions</span>
+            </div>
+            <div className="inv-summary-card">
+              <span className="inv-summary-label">Unallocated</span>
+              <span className="inv-summary-value">{formatCurrency(batch.amountUnallocated, currencyCode)}</span>
+              <span className="inv-summary-meta">Residual amount left after constraints</span>
+            </div>
+            <div className="inv-summary-card">
+              <span className="inv-summary-label">Top Weight Before</span>
+              <span className="inv-summary-value">{formatPercent(topCurrentWeight)}</span>
+              <span className="inv-summary-meta">Largest concentration in current book</span>
+            </div>
+            <div className="inv-summary-card">
+              <span className="inv-summary-label">Top Weight After</span>
+              <span className="inv-summary-value">{formatPercent(topProjectedWeight)}</span>
+              <span className="inv-summary-meta">Largest concentration after rebalance</span>
+            </div>
+          </div>
+
+          <div className="inv-meta-stack">
+            {batch.notes ? (
+              <div className="inv-static-note">
+                <strong>Notes:</strong> {batch.notes}
+              </div>
+            ) : null}
+            {batch.customWeightsInput ? (
+              <div className="inv-static-note inv-code-note">
+                <strong>Custom weights:</strong> {batch.customWeightsInput}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="inv-dual-panel-grid">
+            <div className="inv-surface-panel">
+              <h4 className="inv-surface-panel-title">Before Allocation</h4>
+              <div className="inv-surface-panel-grid">
+                <div className="inv-surface-panel-grid-row">
+                  <span>Portfolio Market Value</span>
+                  <strong>{formatCurrency(currentTotalMarketValue, currencyCode)}</strong>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "8px", marginTop: "8px", fontSize: "12px" }}>
-                  <div><span style={{ color: "#64748b" }}>Before Weight</span><div>{formatPercent(row.currentWeight)}</div></div>
-                  <div><span style={{ color: "#64748b" }}>After Weight</span><div>{formatPercent(row.projectedWeight)}</div></div>
-                  <div><span style={{ color: "#64748b" }}>Before MV</span><div>{formatCurrency(row.currentMarketValue, currencyCode)}</div></div>
-                  <div><span style={{ color: "#64748b" }}>After MV</span><div>{formatCurrency(row.projectedMarketValue, currencyCode)}</div></div>
+                <div className="inv-surface-panel-grid-row">
+                  <span>Largest Position</span>
+                  <strong>{formatPercent(topCurrentWeight)}</strong>
+                </div>
+                <div className="inv-surface-panel-grid-row">
+                  <span>Snapshot Time</span>
+                  <strong>{batch.createdAt || "-"}</strong>
                 </div>
               </div>
-            ))}
-            {topImpactRows.length === 0 && <div style={{ color: "#64748b", fontSize: "13px" }}>No allocation impact rows available.</div>}
+            </div>
+
+            <div className="inv-surface-panel inv-surface-panel-accent">
+              <h4 className="inv-surface-panel-title">After Allocation</h4>
+              <div className="inv-surface-panel-grid">
+                <div className="inv-surface-panel-grid-row">
+                  <span>Portfolio Market Value</span>
+                  <strong>{formatCurrency(projectedTotalMarketValue, currencyCode)}</strong>
+                </div>
+                <div className="inv-surface-panel-grid-row">
+                  <span>Largest Position</span>
+                  <strong>{formatPercent(topProjectedWeight)}</strong>
+                </div>
+                <div className="inv-surface-panel-grid-row">
+                  <span>Max Position Constraint</span>
+                  <strong>{batch.maxPositionWeightPct != null ? formatPercent(batch.maxPositionWeightPct) : "-"}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Concentration Changes</span>
+              <div className="inv-form-section-line" />
+            </div>
+            {topImpactRows.length > 0 ? (
+              <SharedDataTable
+                data={topImpactRows}
+                columns={impactColumns}
+                rowKey="key"
+                emptyMessage="No allocation impact rows available"
+              />
+            ) : (
+              <div className="inv-static-note">No allocation impact rows available.</div>
+            )}
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Allocation Breakdown</span>
+              <div className="inv-form-section-line" />
+            </div>
+            <div className="inv-static-note" style={{ marginBottom: "12px" }}>
+              Previewed trade sizing, projected market values, and target weights for each selected position.
+            </div>
+            <SharedDataTable
+              data={batch.items}
+              columns={itemColumns}
+              rowKey="id"
+              emptyMessage="No preview items found"
+            />
           </div>
         </div>
 
-        <table className="table">
-          <thead>
-            <tr className="th-row">
-              <th className="round-top-left-corner">#</th>
-              <th>Position</th>
-              <th>Instrument</th>
-              <th>Type</th>
-              <th>Target Weight</th>
-              <th>Allocated Amount</th>
-              <th>Price</th>
-              <th>Units</th>
-              <th>Current MV</th>
-              <th className="round-top-right-corner">Projected MV</th>
-            </tr>
-          </thead>
-          <tbody>
-            {batch.items.map((item) => (
-              <tr key={`${item.id}-${item.sortOrder}`} className="td-row">
-                <td>{item.sortOrder}</td>
-                <td>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                    <span>{allocationItemLabel(item)}</span>
-                    {allocationItemMeta(item) && <small style={{ color: "#64748b" }}>{allocationItemMeta(item)}</small>}
-                  </div>
-                </td>
-                <td>{item.assetClass || item.instrumentCode || "-"}</td>
-                <td>{item.positionType}</td>
-                <td>{formatPercent(item.targetWeightPct)}</td>
-                <td>{formatCurrency(item.allocatedAmount, currencyCode)}</td>
-                <td>{formatCurrency(item.priceUsed, currencyCode)}</td>
-                <td>{Number(item.unitsAllocated || 0).toFixed(4)}</td>
-                <td>{formatCurrency(item.currentMarketValue, currencyCode)}</td>
-                <td>{formatCurrency(item.projectedMarketValue, currencyCode)}</td>
-              </tr>
-            ))}
-            {batch.items.length === 0 && <tr><td colSpan={10} className="no-results">No preview items found</td></tr>}
-          </tbody>
-        </table>
-
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "20px" }}>
-          {batch.status === "PREVIEWED" && <button type="button" className="submit pbColor lColor1" onClick={() => void handleApply()} disabled={isApplying}>{isApplying ? "Applying..." : "Apply Allocation"}</button>}
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={onClose}>Close</button>
+          {batch.status === "PREVIEWED" ? (
+            <button type="button" className="inv-btn-submit" onClick={() => void handleApply()} disabled={isApplying}>
+              <span className="inv-btn-submit-accent">
+                <HiOutlineChartBarSquare style={{ width: 10, height: 10 }} />
+              </span>
+              {isApplying ? "Applying..." : "Apply Allocation"}
+            </button>
+          ) : null}
         </div>
       </div>
     </section>
@@ -714,8 +897,5 @@ function PreviewModal({ batch, funds, onApply, onClose }: { batch: AllocationBat
 }
 
 function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(!params.form)} className="submit-btn">New Batch</button>;
+  return <button type="button" onClick={() => params.setForm(!params.form)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Batch</button>;
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

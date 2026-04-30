@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import "../table.css";
 import { RiDeleteBin5Line } from "react-icons/ri";
 import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
 import useTransactionApprovals from "../../../hooks/transactions/useTransactionApprovals";
 import type { TransactionApproval, CreateTransactionApprovalDTO } from "../../../hooks/transactions/useTransactionApprovals";
+import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../shared/DataTable";
 
 const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   PENDING:            { bg: "#fff3cd", color: "#856404" },
@@ -148,20 +146,8 @@ export default function TransactionApprovals() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof TransactionApproval>("requestedAt");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-
-  const SortIcon = ({ field }: { field: keyof TransactionApproval }) =>
-    sortField !== field
-      ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />
-      : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-
-  const toggleSort = (field: keyof TransactionApproval) => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDirection("asc"); }
-  };
 
   const filtered = params.rows.filter((row) => {
     const matchSearch = [row.approvalReference, row.transactionType, row.transactionReference, row.actionCode, row.approvalStatus, userName(row.requestedBy)].join(" ").toLowerCase().includes(searchTerm.toLowerCase());
@@ -169,21 +155,44 @@ function Data({ params }: DataProps) {
     return matchSearch && matchStatus;
   });
 
-  const sorted = [...filtered].sort((a, b) => {
-    const av = String(a[sortField] ?? "");
-    const bv = String(b[sortField] ?? "");
-    return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
-  });
+  const columns: Column<TransactionApproval>[] = [
+    { key: "approvalReference", label: "Approval Ref", sortable: true, render: (value) => <strong>{String(value || "-")}</strong> },
+    { key: "transactionType", label: "Type", sortable: true },
+    { key: "transactionReference", label: "Transaction Ref", sortable: true },
+    { key: "actionCode", label: "Action", sortable: true, render: (value) => <Badge variant="default">{String(value || "-")}</Badge> },
+    { key: "approvalStatus", label: "Status", sortable: true, render: (value) => <StatusBadge status={String(value || "")} /> },
+    { key: "levels", label: "Levels", render: (_, row) => `${row.approvedLevel}/${row.requiredLevel}`, align: "center" },
+    { key: "requestedAt", label: "Requested", sortable: true, render: (value) => value ? new Date(String(value)).toLocaleDateString() : "-" },
+    { key: "requestedBy", label: "Requested By", render: (value) => userName(value as TransactionApproval["requestedBy"]) },
+    { key: "decidedAt", label: "Decided", sortable: true, render: (value) => value ? new Date(String(value)).toLocaleDateString() : "-" },
+    { key: "decidedBy", label: "Decided By", render: (value) => userName(value as TransactionApproval["decidedBy"]) },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      render: (_, row) => {
+        const pending = isPending(row.approvalStatus);
+        const final = isFinal(row.approvalStatus);
+        return (
+          <div style={{ display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
+            {pending && <button type="button" className="inv-icon-btn inv-icon-btn-success" title="Approve" onClick={() => params.onApprove(row.id)}>A</button>}
+            {pending && <button type="button" className="inv-icon-btn inv-icon-btn-danger" title="Reject" onClick={() => params.onReject(row.id)}>Rj</button>}
+            {!final && <button type="button" className="inv-icon-btn inv-icon-btn-secondary" title="Cancel" onClick={() => params.onCancel(row.id)}>C</button>}
+            {!final && <button type="button" className="inv-icon-btn inv-icon-btn-primary" title="Edit" onClick={() => params.onEdit(row)}><HiOutlinePencilSquare /></button>}
+            <button type="button" className="inv-icon-btn inv-icon-btn-danger" title="Delete" onClick={() => params.onDelete(row.id)}><RiDeleteBin5Line /></button>
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Transaction Approvals</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {params.rows.length} Records</span></span>
-        </h2>
-        <div className="top-sub-container-right">
+    <div className="inv-table-wrap">
+      <TableContainer
+        title="Transaction Approvals"
+        subtitle="Maker-checker queue for pending transaction actions and approval levels."
+        stats={<StatsPill><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {params.rows.length} Records</span></StatsPill>}
+        actions={<div className="top-sub-container-right">
           <select className="select dbColor" style={{ height: "36px", marginRight: "8px", fontSize: "13px" }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All Statuses</option>
             <option value="PENDING">Pending</option>
@@ -192,56 +201,11 @@ function Data({ params }: DataProps) {
             <option value="REJECTED">Rejected</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
-          <div className="table-search"><input type="text" placeholder="Search approvals..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
-        </div>
-      </div>
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => toggleSort("approvalReference")}>Approval Ref <SortIcon field="approvalReference" /></th>
-            <th onClick={() => toggleSort("transactionType")}>Type <SortIcon field="transactionType" /></th>
-            <th onClick={() => toggleSort("transactionReference")}>Transaction Ref <SortIcon field="transactionReference" /></th>
-            <th onClick={() => toggleSort("actionCode")}>Action <SortIcon field="actionCode" /></th>
-            <th onClick={() => toggleSort("approvalStatus")}>Status <SortIcon field="approvalStatus" /></th>
-            <th>Levels</th>
-            <th onClick={() => toggleSort("requestedAt")}>Requested <SortIcon field="requestedAt" /></th>
-            <th>Requested By</th>
-            <th onClick={() => toggleSort("decidedAt")}>Decided <SortIcon field="decidedAt" /></th>
-            <th>Decided By</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row) => {
-            const pending = isPending(row.approvalStatus);
-            const final = isFinal(row.approvalStatus);
-            return (
-              <tr key={row.id} className="td-row">
-                <td><strong>{row.approvalReference}</strong></td>
-                <td>{row.transactionType}</td>
-                <td>{row.transactionReference}</td>
-                <td><code style={{ fontSize: "11px" }}>{row.actionCode}</code></td>
-                <td><StatusBadge status={row.approvalStatus} /></td>
-                <td style={{ textAlign: "center" }}>{row.approvedLevel}/{row.requiredLevel}</td>
-                <td style={{ fontSize: "12px" }}>{row.requestedAt ? new Date(row.requestedAt).toLocaleDateString() : "-"}</td>
-                <td style={{ fontSize: "12px" }}>{userName(row.requestedBy)}</td>
-                <td style={{ fontSize: "12px" }}>{row.decidedAt ? new Date(row.decidedAt).toLocaleDateString() : "-"}</td>
-                <td style={{ fontSize: "12px" }}>{userName(row.decidedBy)}</td>
-                <td>
-                  <div className="actions-column" style={{ gap: "6px" }}>
-                    {pending && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onApprove(row.id)}>Approve</button>}
-                    {pending && <button type="button" className="submit lColor1 cancel-button" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onReject(row.id)}>Reject</button>}
-                    {!final && <button type="button" className="submit lColor1 cancel-button" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onCancel(row.id)}>Cancel</button>}
-                    {!final && <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span>}
-                    <span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-          {sorted.length === 0 && <tr><td colSpan={11} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>}
-        </tbody>
-      </table>
+          <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search approvals..." />
+        </div>}
+      >
+      <DataTable data={filtered} columns={columns} rowKey="id" loading={params.loading} emptyMessage="No results found" />
+      </TableContainer>
     </div>
   );
 }
@@ -315,79 +279,83 @@ function Form({ params, onCreate, onUpdate, editingApproval }: ExtendedFormProps
 
   const isEditing = !!editingApproval;
 
-  return (
-    <section style={params.form
-      ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" }
-      : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-    }>
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>
-          {isEditing ? "Edit Transaction Approval" : "New Transaction Approval"}
-        </h3>
-
-        {isEditing && (
-          <div className="formRow">
-            <label className="label">Approval Reference</label>
-            <input className="input dbColor" readOnly value={editingApproval?.approvalReference || ""} />
+  return params.form ? (
+    <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={() => params.setForm(false)}>
+      <div className="inv-modal" style={{ maxWidth: 720 }} onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <h3 className="inv-modal-title">{isEditing ? "Edit Transaction Approval" : "New Transaction Approval"}</h3>
+              <p className="inv-modal-subtitle">Configure the approval action, workflow depth, and reference that enters the maker-checker queue.</p>
+            </div>
           </div>
-        )}
-
-        <div className="formRow">
-          <label className="label">Transaction Type *</label>
-          <select className="select dbColor" name="transactionType" value={formData.transactionType} onChange={handleChange}>
-            <option value="">Select Type</option>
-            <option value="SUBSCRIPTION">SUBSCRIPTION</option>
-            <option value="REDEMPTION">REDEMPTION</option>
-            <option value="PAYMENT">PAYMENT</option>
-            <option value="ALLOCATION">ALLOCATION</option>
-          </select>
+          <button type="button" className="inv-modal-close" onClick={() => params.setForm(false)} aria-label="Close">x</button>
         </div>
-        {errors.transactionType && <span className="error">{errors.transactionType}</span>}
+        <form onSubmit={(e) => e.preventDefault()}>
+          <div className="inv-modal-body">
+            {isEditing && (
+              <div className="inv-field">
+                <label className="inv-label">Approval Reference</label>
+                <input className="inv-input" readOnly value={editingApproval?.approvalReference || ""} />
+              </div>
+            )}
 
-        <div className="formRow">
-          <label className="label">Transaction Reference *</label>
-          <input className="input dbColor" name="transactionReference" value={formData.transactionReference} onChange={handleChange} placeholder="e.g. SUB-000123" />
-        </div>
-        {errors.transactionReference && <span className="error">{errors.transactionReference}</span>}
+            <div className="inv-field">
+              <label className="inv-label inv-label-req">Transaction Type</label>
+              <select className={`inv-select ${errors.transactionType ? "inv-input-error" : ""}`} name="transactionType" value={formData.transactionType} onChange={handleChange}>
+                <option value="">Select Type</option>
+                <option value="SUBSCRIPTION">SUBSCRIPTION</option>
+                <option value="REDEMPTION">REDEMPTION</option>
+                <option value="PAYMENT">PAYMENT</option>
+                <option value="ALLOCATION">ALLOCATION</option>
+              </select>
+              {errors.transactionType && <span className="error">{errors.transactionType}</span>}
+            </div>
 
-        <div className="formRow">
-          <label className="label">Action Code *</label>
-          <select className="select dbColor" name="actionCode" value={formData.actionCode} onChange={handleChange}>
-            <option value="APPROVE">APPROVE</option>
-            <option value="POST">POST</option>
-            <option value="CANCEL">CANCEL</option>
-            <option value="REVERSE">REVERSE</option>
-            <option value="REJECT">REJECT</option>
-          </select>
-        </div>
+            <div className="inv-field">
+              <label className="inv-label inv-label-req">Transaction Reference</label>
+              <input className={`inv-input ${errors.transactionReference ? "inv-input-error" : ""}`} name="transactionReference" value={formData.transactionReference} onChange={handleChange} placeholder="e.g. SUB-000123" />
+              {errors.transactionReference && <span className="error">{errors.transactionReference}</span>}
+            </div>
 
-        <div className="formRow">
-          <label className="label">Required Approval Levels</label>
-          <input type="number" min="1" max="5" className="input dbColor" name="requiredLevel" value={formData.requiredLevel} onChange={handleChange} />
-        </div>
+            <div className="form-grid">
+              <div className="inv-field">
+                <label className="inv-label">Action Code</label>
+                <select className="inv-select" name="actionCode" value={formData.actionCode} onChange={handleChange}>
+                  <option value="APPROVE">APPROVE</option>
+                  <option value="POST">POST</option>
+                  <option value="CANCEL">CANCEL</option>
+                  <option value="REVERSE">REVERSE</option>
+                  <option value="REJECT">REJECT</option>
+                </select>
+              </div>
 
-        <div className="formRow">
-          <label className="label">Request Comment</label>
-          <textarea className="input dbColor" name="requestComment" value={formData.requestComment} onChange={handleChange} rows={3} placeholder="Optional comment..." />
-        </div>
+              <div className="inv-field">
+                <label className="inv-label">Required Approval Levels</label>
+                <input type="number" min="1" max="5" className="inv-input" name="requiredLevel" value={formData.requiredLevel} onChange={handleChange} />
+              </div>
+            </div>
 
-        {errors.submit && <span className="error">{errors.submit}</span>}
+            <div className="inv-field">
+              <label className="inv-label">Request Comment</label>
+              <textarea className="inv-textarea" name="requestComment" value={formData.requestComment} onChange={handleChange} rows={3} placeholder="Optional comment..." />
+            </div>
 
-        <div className="formRowSubmit">
-          <button className="submit pbColor lColor1" type="button" onClick={handleSubmit} disabled={isSubmitting}>
-            {isSubmitting ? "Saving..." : isEditing ? "Update Approval" : "Save Approval"}
-          </button>
-          <button className="submit lColor1 cancel-button" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
-        </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
+            {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+          </div>
+          <div className="inv-modal-footer">
+            <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+            <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}>
+              <span className="inv-btn-submit-accent"></span>
+              {isSubmitting ? "Saving..." : isEditing ? "Update Approval" : "Save Approval"}
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
-  );
+  ) : null;
 }
 
 function Button({ onClick }: { onClick: () => void }) {
   return <button type="button" onClick={onClick} className="submit-btn">New Approval</button>;
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

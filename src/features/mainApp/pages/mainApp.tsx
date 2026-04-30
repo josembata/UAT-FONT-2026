@@ -17,6 +17,8 @@ interface OnboardingStatus {
     pendingApproval: boolean;
 }
 
+type AppThemeMode = "executive" | "public";
+
 function normalizeRoleToken(value: string | null | undefined): string {
     if (!value) {
         return "";
@@ -49,21 +51,32 @@ export default function MainApp() {
     // 👇 ADD THIS LINE
     const [miniSubCurrentMenu, setMiniSubCurrentMenu] = useState<string | null>(null);
 
-    useEffect(()=>{
+    useEffect(() => {
+        const handleResize = () => setwindowWidth(window.innerWidth);
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+    }, []);
 
-        addEventListener('resize', ()=>setwindowWidth(window.innerWidth));
+    const [appTheme, setAppTheme] = useState<AppThemeMode>(() => {
+        const stored = localStorage.getItem("alpha-main-theme");
+        return stored === "public" ? "public" : "executive";
+    });
+    const [navMenu, setNavMenu] = useState<boolean>(() => {
+        const stored = localStorage.getItem("alpha-main-sidebar-open");
+        if (stored === "true") return true;
+        if (stored === "false") return false;
+        return window.innerWidth > 720;
+    });
 
-        return removeEventListener('resize',()=>{});
-
-    },[windowWidth]);
-
-    const initialMenustate = windowWidth > 720 ? true : false;
-    
-    const [navMenu, setNavMenu] = useState(initialMenustate);
-
-    console.log(windowWidth)
-    
     const location = useLocation();
+
+    useEffect(() => {
+        localStorage.setItem("alpha-main-theme", appTheme);
+    }, [appTheme]);
+
+    useEffect(() => {
+        localStorage.setItem("alpha-main-sidebar-open", String(navMenu));
+    }, [navMenu]);
 
     useEffect(() => {
         const checkOnboardingGate = async () => {
@@ -114,13 +127,13 @@ export default function MainApp() {
     }, [location.pathname]);
 
     return (
-        <div className="flex h-screen overflow-hidden">
+        <div className={`app-shell app-shell--${appTheme} flex h-screen overflow-hidden`}>
             {/* Mobile overlay */}
             {windowWidth < 720 && navMenu && (
-                <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-md">
+                <div className="fixed inset-0 z-40 bg-[rgba(5,16,33,0.58)] backdrop-blur-xl">
                     <button
                         onClick={() => setNavMenu(false)}
-                        className="fixed right-4 top-4 cursor-pointer text-4xl text-white drop-shadow-2xl transition-all hover:scale-110 hover:text-pink-300"
+                        className="fixed right-4 top-4 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/10 text-4xl text-white shadow-2xl shadow-black/30 transition-all hover:scale-105 hover:bg-white/20"
                         aria-label="Close menu"
                     >
                         <AiFillCloseCircle />
@@ -129,7 +142,7 @@ export default function MainApp() {
             )}
 
             {/* Sidebar */}
-            <SideNavContainer navMenu={navMenu} windowWidth={windowWidth}>
+            <SideNavContainer navMenu={navMenu} windowWidth={windowWidth} appTheme={appTheme}>
                 <SideNavContents
                     params={{
                         currentMenu,
@@ -139,23 +152,26 @@ export default function MainApp() {
                         subCurrentMenu,
                         setSubCurrentMenu,
                         miniSubCurrentMenu,
-                        setMiniSubCurrentMenu
+                        setMiniSubCurrentMenu,
+                        appTheme,
                     }}
                 />
             </SideNavContainer>
 
             {/* Main content area */}
-            <div className={`flex h-screen flex-1 flex-col ${windowWidth < 720 && navMenu ? 'overflow-hidden' : 'overflow-auto'}`}>
+            <div className={`app-shell__main flex h-screen flex-1 flex-col ${windowWidth < 720 && navMenu ? 'overflow-hidden' : 'overflow-auto'}`}>
                 <Header
                     setNavMenu={setNavMenu}
                     navMenu={navMenu}
+                    appTheme={appTheme}
+                    setAppTheme={setAppTheme}
                     currentMenu={currentMenu}
                     windowWidth={windowWidth}
                     setCurrentMenu={setCurrentMenu}
                     setSubCurrentMenu={setSubCurrentMenu}
                 />
 
-                <main className="flex-1 overflow-auto p-6 md:p-8">
+                <main className="app-shell__content flex-1 overflow-auto px-4 pb-6 pt-4 md:px-6 md:pb-8 md:pt-5 xl:px-8">
                     <Outlet />
                 </main>
             </div>

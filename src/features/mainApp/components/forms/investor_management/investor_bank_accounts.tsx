@@ -1,7 +1,6 @@
-import { useEffect, useState, useMemo } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
+import { useEffect, useState } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, StatsPill, type Column } from "../DataTable";
+import { CreateButton } from "../CreateButton";
 import FriendlyErrorModal from "../friendlyErrorModal";
 import { ImStatsBars } from "react-icons/im";
 import useInvestorBankAccounts from "../../../hooks/investor_management/useInvestorBankAccounts";
@@ -52,61 +51,35 @@ export default function InvestorBankAccountsForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof InvestorBankAccount>("accountName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const SortIcon = ({ field }: { field: keyof InvestorBankAccount }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
+  const filtered = params.rows.filter((r) => [r.investor?.displayName || "", r.bankName || "", r.accountName || "", r.accountNumber || "", r.currency?.currencyCode || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase()));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  const filtered = params.rows.filter((r) => {
-    const hay = [r.investor?.displayName || "", r.bankName || "", r.accountName || "", r.accountNumber || "", r.currency?.currencyCode || ""].join(" ").toLowerCase();
-    return hay.includes(searchTerm.toLowerCase());
-  });
-
-  const sorted = [...filtered].sort((a, b) => {
-    const av = String(a[sortField] ?? "");
-    const bv = String(b[sortField] ?? "");
-    return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
-  });
+  const columns: Column<InvestorBankAccount>[] = [
+    { key: "investor", label: "Investor", sortable: true, render: (value: InvestorBankAccount["investor"]) => value?.displayName || "-" },
+    { key: "bankName", label: "Bank", sortable: true },
+    { key: "accountName", label: "Account Name", sortable: true },
+    { key: "accountNumber", label: "Account Number", sortable: true, render: (value) => <span className="font-semibold text-[var(--color-ink-950)]">{value}</span> },
+    { key: "currency", label: "Currency", sortable: true, render: (value: InvestorBankAccount["currency"]) => value?.currencyCode || value?.currencyName || "-" },
+    { key: "isPrimary", label: "Primary", sortable: true, render: (value) => <Badge variant={value ? "info" : "default"}>{value ? "Yes" : "No"}</Badge> },
+    { key: "isActive", label: "Status", sortable: true, render: (value) => <Badge variant={value ? "success" : "default"}>{value ? "Active" : "Inactive"}</Badge> },
+  ];
 
   return (
     <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading"><span>Investor Bank Accounts</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {params.rows.length} Accounts</span></span></h2>
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <div className="table-search"><input type="text" placeholder="Search bank accounts..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
-        </div>
-      </div>
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner">Investor</th>
-            <th onClick={() => { setSortField("bankName"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Bank <SortIcon field="bankName" /></th>
-            <th onClick={() => { setSortField("accountName"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Account Name <SortIcon field="accountName" /></th>
-            <th onClick={() => { setSortField("accountNumber"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Account Number <SortIcon field="accountNumber" /></th>
-            <th>Currency</th>
-            <th>Primary</th>
-            <th>Status</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td>{row.investor?.displayName || "-"}</td>
-              <td>{row.bankName}</td>
-              <td>{row.accountName}</td>
-              <td>{row.accountNumber}</td>
-              <td>{row.currency?.currencyCode || row.currency?.currencyName || "-"}</td>
-              <td>{row.isPrimary ? "Yes" : "No"}</td>
-              <td>{row.isActive ? "Active" : "Inactive"}</td>
-              <td><div className="actions-column"><span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span><span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span></div></td>
-            </tr>
-          ))}
-          {sorted.length === 0 && <tr><td colSpan={8} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>}
-        </tbody>
-      </table>
+      <TableContainer
+        title="Investor Bank Accounts"
+        subtitle="Portfolio Management"
+        stats={<StatsPill><ImStatsBars className="h-4 w-4 text-[var(--color-gold-500)]" /><span className="text-sm font-semibold">{paginated.length} on this page of {filtered.length} Accounts</span></StatsPill>}
+        actions={<><SearchInput value={searchTerm} onChange={(value) => { setSearchTerm(value); setCurrentPage(1); }} placeholder="Search bank accounts..." /><CreateButton onClick={() => params.setForm(true)}>New Bank Account</CreateButton></>}
+      >
+        <DataTable data={paginated} columns={columns} rowKey="id" serialNumberStart={(currentPage - 1) * pageSize + 1} loading={params.loading} onEdit={params.onEdit} onDelete={(row) => params.onDelete(row.id)} emptyMessage="No investor bank accounts found" />
+        <Pagination currentPage={currentPage} totalPages={totalPages} pageSize={pageSize} totalItems={filtered.length} onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} />
+      </TableContainer>
     </div>
   );
 }
@@ -212,49 +185,113 @@ function Form({ params, editingBankAccount, onCreate, onUpdate, options }: Exten
     }
   };
 
+  if (!params.form) return null;
+
+  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
+      {children}
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
   return (
-    <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}>
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingBankAccount ? "Edit Investor Bank Account" : "Add Investor Bank Account"}</h3>
-
-        <div className="formRow"><label className="label">Investor *</label><select className="select dbColor" name="investorId" value={formData.investorId} onChange={handleChange}><option value="">Select Investor</option>{options.investors.map((i) => <option key={i.id} value={i.id}>{i.displayName || i.investorCode || `Investor ${i.id}`}</option>)}</select></div>
-        {errors.investorId && <span className="error">{errors.investorId}</span>}
-
-        <div className="formRow"><label className="label">Bank Name *</label><input className="input dbColor" name="bankName" value={formData.bankName} onChange={handleChange} /></div>
-        {errors.bankName && <span className="error">{errors.bankName}</span>}
-
-        <div className="formRow"><label className="label">Branch Name</label><input className="input dbColor" name="branchName" value={formData.branchName} onChange={handleChange} /></div>
-
-        <div className="formRow"><label className="label">Account Name *</label><input className="input dbColor" name="accountName" value={formData.accountName} onChange={handleChange} /></div>
-        {errors.accountName && <span className="error">{errors.accountName}</span>}
-
-        <div className="formRow"><label className="label">Account Number *</label><input className="input dbColor" name="accountNumber" value={formData.accountNumber} onChange={handleChange} /></div>
-        {errors.accountNumber && <span className="error">{errors.accountNumber}</span>}
-
-        <div className="formRow"><label className="label">SWIFT Code</label><input className="input dbColor" name="swiftCode" value={formData.swiftCode} onChange={handleChange} /></div>
-        <div className="formRow"><label className="label">IBAN</label><input className="input dbColor" name="iban" value={formData.iban} onChange={handleChange} /></div>
-
-        <div className="formRow"><label className="label">Currency</label><select className="select dbColor" name="currencyId" value={formData.currencyId} onChange={handleChange}><option value="">Select Currency</option>{options.currencies.map((c) => <option key={c.id} value={c.id}>{c.currencyCode || c.currencyName || `Currency ${c.id}`}</option>)}</select></div>
-
-        <div className="formRow"><label className="label">Primary Account</label><input type="checkbox" className="checkbox" name="isPrimary" checked={formData.isPrimary} onChange={handleChange} /></div>
-        <div className="formRow"><label className="label">Active</label><input type="checkbox" className="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} /></div>
-
-        {errors.submit && <span className="error">{errors.submit}</span>}
-
-        <div className="formRowSubmit">
-          <button className="submit pbColor lColor1" type="button" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? (editingBankAccount ? "Updating..." : "Saving...") : (editingBankAccount ? "Update Bank Account" : "Save Bank Account")}</button>
-          <button className="submit lColor1 cancel-button" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 10h18" />
+                <path d="M4 10V6l8-3 8 3v4" />
+                <path d="M5 10v8" />
+                <path d="M9 10v8" />
+                <path d="M15 10v8" />
+                <path d="M19 10v8" />
+                <path d="M3 18h18" />
+              </svg>
+            </div>
+            <div>
+              <div className="inv-modal-title">{editingBankAccount ? "Edit Bank Account" : "New Bank Account"}</div>
+              <div className="inv-modal-subtitle">{editingBankAccount ? `Updating ${editingBankAccount.accountNumber}` : "Register an investor settlement bank account"}</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={() => params.setForm(false)}>×</button>
         </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
+
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Bank Account Details</span>
+              <div className="inv-form-section-line" />
+            </div>
+            <div className="inv-form-grid">
+              <F label="Investor" req error={errors.investorId}>
+                <select className={`inv-select${errors.investorId ? " inv-input-error" : ""}`} name="investorId" value={formData.investorId} onChange={handleChange}>
+                  <option value="">Select investor...</option>
+                  {options.investors.map((i) => <option key={i.id} value={i.id}>{i.displayName || i.investorCode || `Investor ${i.id}`}</option>)}
+                </select>
+              </F>
+              <F label="Bank Name" req error={errors.bankName}>
+                <input className={`inv-input${errors.bankName ? " inv-input-error" : ""}`} name="bankName" value={formData.bankName} onChange={handleChange} />
+              </F>
+              <F label="Branch Name">
+                <input className="inv-input" name="branchName" value={formData.branchName} onChange={handleChange} />
+              </F>
+              <F label="Account Name" req error={errors.accountName}>
+                <input className={`inv-input${errors.accountName ? " inv-input-error" : ""}`} name="accountName" value={formData.accountName} onChange={handleChange} />
+              </F>
+              <F label="Account Number" req error={errors.accountNumber}>
+                <input className={`inv-input${errors.accountNumber ? " inv-input-error" : ""}`} name="accountNumber" value={formData.accountNumber} onChange={handleChange} />
+              </F>
+              <F label="Currency">
+                <select className="inv-select" name="currencyId" value={formData.currencyId} onChange={handleChange}>
+                  <option value="">Select currency...</option>
+                  {options.currencies.map((c) => <option key={c.id} value={c.id}>{c.currencyCode || c.currencyName || `Currency ${c.id}`}</option>)}
+                </select>
+              </F>
+              <F label="SWIFT Code">
+                <input className="inv-input" name="swiftCode" value={formData.swiftCode} onChange={handleChange} />
+              </F>
+              <F label="IBAN">
+                <input className="inv-input" name="iban" value={formData.iban} onChange={handleChange} />
+              </F>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Record Status</span>
+              <div className="inv-form-section-line" />
+            </div>
+            <div className="inv-form-grid">
+              <div className="inv-form-col-span-2">
+                <div className="inv-checkbox-group" style={{ padding: "10px 14px", background: "var(--inv-ink-50)", borderRadius: "var(--inv-r-sm)", border: "1px solid var(--inv-border)" }}>
+                  <label className="inv-checkbox-label">
+                    <input type="checkbox" name="isPrimary" checked={formData.isPrimary} onChange={handleChange} />
+                    Primary account
+                  </label>
+                  <label className="inv-checkbox-label" style={{ marginLeft: 24 }}>
+                    <input type="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} />
+                    Active account
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">✓</span>
+            {isSubmitting ? (editingBankAccount ? "Updating..." : "Saving...") : (editingBankAccount ? "Update Bank Account" : "Save Bank Account")}
+          </button>
+        </div>
+      </div>
       <FriendlyErrorModal open={!!friendlyError} title={friendlyError?.title || "Error"} message={friendlyError?.message || ""} details={friendlyError?.details} onClose={() => setFriendlyError(null)} />
-    </section>
+    </div>
   );
 }
-
-function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(true)} className="submit-btn">New Bank Account</button>;
-}
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

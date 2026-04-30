@@ -1,11 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
+import { useState, useEffect } from "react";
 import { ImStatsBars } from "react-icons/im";
 import useRoles from "../../../hooks/access_control/useRoles";
 import type { Role, CreateRoleDTO } from "../../../hooks/access_control/useRoles";
 import { api } from "../../../../../config/api";
+import { Badge, DataTable, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -66,40 +64,12 @@ export default function RolesForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof Role>("roleName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
-
-  const handleSortClick = (field: keyof Role) => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: keyof Role }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
 
   const filteredData = params.roles.filter((row) => {
     const matchesSearch = Object.values(row).some((value) => value?.toString().toLowerCase().includes(searchTerm.toLowerCase()));
     const matchesFilter = params.filterStatus === "all" ? true : params.filterStatus === "active" ? row.isActive : !row.isActive;
     return matchesSearch && matchesFilter;
-  });
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = a[sortField];
-    const bValue = b[sortField];
-
-    if (typeof aValue === "string" && typeof bValue === "string") {
-      return sortDirection === "asc" ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
-    }
-    if (typeof aValue === "boolean" && typeof bValue === "boolean") {
-      return sortDirection === "asc" ? Number(aValue) - Number(bValue) : Number(bValue) - Number(aValue);
-    }
-    return 0;
   });
 
   const totalCount = params.roles.length;
@@ -116,76 +86,85 @@ function Data({ params }: DataProps) {
     });
   };
 
-  return (
-    <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Roles</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} of {totalCount} Roles</span>
-          </span>
-        </h2>
+  const columns: Column<Role>[] = [
+    {
+      key: "roleCode",
+      label: "Code",
+      sortable: true,
+      width: "130px",
+      render: (value) => <span style={{ fontFamily: "var(--inv-font-display)", fontWeight: 700, fontSize: 12, color: "var(--inv-ink-700)", letterSpacing: "0.04em" }}>{value}</span>,
+    },
+    {
+      key: "roleName",
+      label: "Role Name",
+      sortable: true,
+      width: "220px",
+      render: (value) => <span style={{ fontWeight: 600, color: "var(--inv-ink-900)" }}>{value}</span>,
+    },
+    {
+      key: "description",
+      label: "Description",
+      sortable: true,
+      render: (value) => value ? <span title={value}>{String(value).length > 64 ? `${String(value).slice(0, 64)}...` : value}</span> : "—",
+    },
+    {
+      key: "isActive",
+      label: "Status",
+      sortable: true,
+      width: "120px",
+      render: (value) => <Badge variant={value ? "success" : "danger"}>{value ? "Active" : "Inactive"}</Badge>,
+    },
+    {
+      key: "updatedAt",
+      label: "Last Updated",
+      sortable: true,
+      width: "150px",
+      render: (value) => <span style={{ fontSize: 12, color: "var(--inv-ink-500)" }}>{formatDate(value)}</span>,
+    },
+  ];
 
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <button className="submit-btn" onClick={params.onRefresh} style={{ marginLeft: "10px", backgroundColor: "#64748b" }}>
-            Refresh
-          </button>
-          <div className="table-search">
-            <input type="text" placeholder="Search roles..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+  return (
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Roles</div>
+          <div className="inv-toolbar-sub">Access Control</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{visibleCount} / {totalCount}</span>
           </div>
+          <div className="inv-search-wrap">
+            <input className="inv-search" type="text" placeholder="Search roles..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
+          <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()}>
+            <span>Refresh</span>
+          </button>
+          <Button params={{ form: params.form, setForm: params.setForm }} />
         </div>
       </div>
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px" }}>
-        <button onClick={() => params.setFilterStatus("all")} className={params.filterStatus === "all" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>
+      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 18px", flexWrap: "wrap" }}>
+        <button onClick={() => params.setFilterStatus("all")} className="inv-action-btn inv-action-btn-primary" style={{ opacity: params.filterStatus === "all" ? 1 : 0.75 }}>
           All ({totalCount})
         </button>
-        <button onClick={() => params.setFilterStatus("active")} className={params.filterStatus === "active" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>
+        <button onClick={() => params.setFilterStatus("active")} className="inv-action-btn inv-action-btn-success" style={{ opacity: params.filterStatus === "active" ? 1 : 0.75 }}>
           Active ({activeCount})
         </button>
-        <button onClick={() => params.setFilterStatus("inactive")} className={params.filterStatus === "inactive" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>
+        <button onClick={() => params.setFilterStatus("inactive")} className="inv-action-btn inv-action-btn-danger" style={{ opacity: params.filterStatus === "inactive" ? 1 : 0.75 }}>
           Inactive ({inactiveCount})
         </button>
       </div>
 
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("roleCode")}>Code <SortIcon field="roleCode" /></th>
-            <th onClick={() => handleSortClick("roleName")}>Name <SortIcon field="roleName" /></th>
-            <th onClick={() => handleSortClick("description")}>Description <SortIcon field="description" /></th>
-            <th onClick={() => handleSortClick("isActive")}>Status <SortIcon field="isActive" /></th>
-            <th onClick={() => handleSortClick("updatedAt")}>Last Updated <SortIcon field="updatedAt" /></th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.roleCode}</strong></td>
-              <td>{row.roleName}</td>
-              <td title={row.description || undefined}>{row.description ? (row.description.length > 40 ? row.description.substring(0, 40) + "..." : row.description) : "-"}</td>
-              <td>
-                <span className={row.isActive ? "is-active" : "is-deactive"}>{row.isActive ? "Active" : "Inactive"}</span>
-              </td>
-              <td style={{ fontSize: "12px" }}>{formatDate(row.updatedAt)}</td>
-              <td>
-                <div className="actions-column">
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span>
-                  <span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && (
-            <tr>
-              <td colSpan={6} className="no-results">No results found</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <DataTable
+        data={filteredData}
+        columns={columns}
+        rowKey="id"
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No roles found"
+      />
     </div>
   );
 }
@@ -303,67 +282,59 @@ function Form({ params, editingRole, onCreate, onUpdate }: FormExtendedProps) {
     }
   };
 
+  if (!params.form) return null;
   return (
-    <section
-      style={
-        params.form
-          ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" }
-          : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-      }
-    >
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingRole ? "Edit Role" : "Create New Role"}</h3>
-
-        <div className="formRow">
-          <label className="label">Role Code *</label>
-          <div style={{ display: "flex", gap: "8px", width: "100%" }}>
-            <input name="roleCode" value={formData.roleCode} onChange={handleChange} className="input dbColor" placeholder="e.g., ADMIN" maxLength={50} style={{ textTransform: "uppercase" }} disabled={isSubmitting || isGeneratingCode} />
-            <button type="button" className="submit pbColor lColor1" onClick={() => void handleGenerateRoleCode()} disabled={isSubmitting || isGeneratingCode} style={{ minWidth: "140px" }}>
-              {isGeneratingCode ? "Generating..." : "Generate Code"}
-            </button>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingRole ? "Edit Role" : "New Role"}</div>
+              <div className="inv-modal-subtitle">Define role identity and activation state.</div>
+            </div>
           </div>
+          <button className="inv-modal-close" onClick={() => params.setForm(false)}>×</button>
         </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.roleCode && <span className="error">{errors.roleCode}</span>}
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Role Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Role Code</label>
+                <div className="inv-code-wrap">
+                  <input name="roleCode" value={formData.roleCode} onChange={handleChange} className={`inv-input${errors.roleCode ? " inv-input-error" : ""}`} placeholder="e.g. ADMIN" maxLength={50} style={{ textTransform: "uppercase" }} disabled={isSubmitting || isGeneratingCode} />
+                  <button type="button" className="inv-btn-generate" onClick={() => void handleGenerateRoleCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "…" : "Generate"}</button>
+                </div>
+                {errors.roleCode && <span className="inv-error-msg">{errors.roleCode}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Role Name</label>
+                <input name="roleName" value={formData.roleName} onChange={handleChange} className={`inv-input${errors.roleName ? " inv-input-error" : ""}`} placeholder="e.g. Administrator" maxLength={100} disabled={isSubmitting} />
+                {errors.roleName && <span className="inv-error-msg">{errors.roleName}</span>}
+              </div>
+              <div className="inv-field inv-form-col-span-2">
+                <label className="inv-label">Description</label>
+                <textarea name="description" value={formData.description} onChange={handleChange} className="inv-textarea" placeholder="Describe the role's responsibilities..." rows={4} disabled={isSubmitting} />
+              </div>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} disabled={isSubmitting} />Active Role</label>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
         </div>
-
-        <div className="formRow">
-          <label className="label">Role Name *</label>
-          <input name="roleName" value={formData.roleName} onChange={handleChange} className="input dbColor" placeholder="e.g., Administrator" maxLength={100} disabled={isSubmitting} />
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? (editingRole ? "Updating..." : "Creating...") : (editingRole ? "Update Role" : "Create Role")}
+          </button>
         </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.roleName && <span className="error">{errors.roleName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Description</label>
-          <textarea name="description" value={formData.description} onChange={handleChange} className="input dbColor" placeholder="Describe the role's responsibilities..." rows={4} disabled={isSubmitting} />
-        </div>
-
-        <div className="formRow">
-          <label className="label">Is Active</label>
-          <input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} className="checkbox" disabled={isSubmitting} />
-        </div>
-
-        {errors.submit && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.submit}</span></div>}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? (editingRole ? "Updating..." : "Creating...") : (editingRole ? "Update Role" : "Create Role")}</button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
-        </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
-    </section>
+      </div>
+    </div>
   );
 }
 
 function Button({ params }: FormProps) {
-  return (
-    <button onClick={() => params.setForm(true)} className="submit-btn">
-      Create Role
-    </button>
-  );
+  return <button type="button" onClick={() => params.setForm(true)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Role</button>;
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

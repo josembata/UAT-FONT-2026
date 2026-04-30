@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
-import { FaCircle, FaPlus, FaSignOutAlt } from "react-icons/fa";
+import { FaCircle, FaSignOutAlt } from "react-icons/fa";
 import useUsers, { type User } from "../../../hooks/access_control/useUsers";
 import useUserSessions, { type SaveUserSessionDTO, type UserSession } from "../../../hooks/access_control/useUserSessions";
-import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { Badge, DataTable, Pagination, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -124,23 +121,8 @@ export default function UserSessionsForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<"user" | "loginTime" | "logoutTime" | "status">("loginTime");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "inactive">("all");
-
-  const handleSortClick = (field: "user" | "loginTime" | "logoutTime" | "status") => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: "user" | "loginTime" | "logoutTime" | "status" }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
 
   const resolveUserName = (row: UserSession) => {
     const linkedUser = params.usersById.get(row.user.id);
@@ -174,37 +156,6 @@ function Data({ params }: DataProps) {
       return matchesSearch && matchesFilter;
     });
   }, [params.rows, searchTerm, filterStatus]);
-
-  const sortedData = useMemo(() => {
-    return [...filteredData].sort((a, b) => {
-      const aUser = resolveUserName(a);
-      const bUser = resolveUserName(b);
-      const aLogin = a.loginTime || "";
-      const bLogin = b.loginTime || "";
-      const aLogout = a.logoutTime || "";
-      const bLogout = b.logoutTime || "";
-      const aStatus = a.isActive ? "active" : "inactive";
-      const bStatus = b.isActive ? "active" : "inactive";
-
-      let left = "";
-      let right = "";
-      if (sortField === "user") {
-        left = aUser;
-        right = bUser;
-      } else if (sortField === "loginTime") {
-        left = aLogin;
-        right = bLogin;
-      } else if (sortField === "logoutTime") {
-        left = aLogout;
-        right = bLogout;
-      } else {
-        left = aStatus;
-        right = bStatus;
-      }
-
-      return sortDirection === "asc" ? left.localeCompare(right) : right.localeCompare(left);
-    });
-  }, [filteredData, sortField, sortDirection]);
 
   const totalCount = params.pagination.totalElements;
   const visibleCount = filteredData.length;
@@ -244,146 +195,133 @@ function Data({ params }: DataProps) {
     return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
   };
 
-  return (
-    <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>User Sessions</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} on this page of {totalCount} Sessions</span>
-          </span>
-        </h2>
+  const normalizedRows = filteredData.map((row) => ({
+    ...row,
+    userNameLabel: resolveUserName(row),
+    durationLabel: getDuration(row.loginTime, row.logoutTime),
+    statusLabel: row.isActive ? "Active" : "Ended",
+  }));
 
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <button
-            className="submit-btn"
-            onClick={() => void params.onRefresh()}
-            style={{ marginLeft: "10px", backgroundColor: "#64748b" }}
-            disabled={params.loading}
-          >
-            {params.loading ? "Refreshing..." : "Refresh"}
-          </button>
-          <div className="table-search">
+  const columns: Column<(typeof normalizedRows)[number]>[] = [
+    { key: "userNameLabel", label: "User", sortable: true, width: "220px", render: (value) => <span style={{ fontWeight: 600, color: "var(--inv-ink-900)" }}>{value}</span> },
+    { key: "loginTime", label: "Login Time", sortable: true, width: "160px", render: (value) => <span style={{ fontSize: 12, color: "var(--inv-ink-500)" }}>{formatDateTime(value)}</span> },
+    { key: "logoutTime", label: "Logout Time", sortable: true, width: "160px", render: (value) => <span style={{ fontSize: 12, color: "var(--inv-ink-500)" }}>{formatDateTime(value)}</span> },
+    { key: "durationLabel", label: "Duration", sortable: true, width: "150px" },
+    { key: "ipAddress", label: "IP Address", width: "140px", render: (value) => value ? <code style={{ fontSize: 11 }}>{value}</code> : "—" },
+    { key: "userAgent", label: "User Agent", render: (value) => truncateText(value, 28) },
+    {
+      key: "statusLabel",
+      label: "Status",
+      sortable: true,
+      width: "130px",
+      render: (_, row) => row.isActive
+        ? <Badge variant="success"><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><FaCircle style={{ fontSize: 8 }} />Active</span></Badge>
+        : <Badge variant="default"><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><FaCircle style={{ fontSize: 8 }} />Ended</span></Badge>,
+    },
+    {
+      key: "id",
+      label: "Control",
+      width: "110px",
+      render: (_, row) => row.isActive ? (
+        <button
+          type="button"
+          className="inv-action-btn inv-action-btn-danger"
+          style={{ height: 30, padding: "0 10px", fontSize: 11 }}
+          onClick={() => void params.onForceLogout(row)}
+        >
+          <FaSignOutAlt />
+          <span>Logout</span>
+        </button>
+      ) : "—",
+    },
+  ];
+
+  const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
+
+  return (
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">User Sessions</div>
+          <div className="inv-toolbar-sub">Access Control</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{visibleCount} / {totalCount}</span>
+          </div>
+          <div className="inv-search-wrap">
             <input
+              className="inv-search"
               type="text"
               placeholder="Search sessions..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+          <button
+            type="button"
+            className="inv-action-btn inv-action-btn-secondary"
+            onClick={() => void params.onRefresh()}
+            disabled={params.loading}
+          >
+            <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
+          </button>
+          <Button params={{ form: params.form, setForm: params.setForm }} />
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px" }}>
+      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 18px", flexWrap: "wrap" }}>
         <button
+          type="button"
           onClick={() => setFilterStatus("all")}
-          className={filterStatus === "all" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: "6px 15px", fontSize: "13px" }}
+          className="inv-action-btn inv-action-btn-primary"
+          style={{ opacity: filterStatus === "all" ? 1 : 0.75 }}
         >
           All ({totalCount})
         </button>
         <button
+          type="button"
           onClick={() => setFilterStatus("active")}
-          className={filterStatus === "active" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: "6px 15px", fontSize: "13px" }}
+          className="inv-action-btn inv-action-btn-success"
+          style={{ opacity: filterStatus === "active" ? 1 : 0.75 }}
         >
           Active ({activeCount})
         </button>
         <button
+          type="button"
           onClick={() => setFilterStatus("inactive")}
-          className={filterStatus === "inactive" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: "6px 15px", fontSize: "13px" }}
+          className="inv-action-btn inv-action-btn-danger"
+          style={{ opacity: filterStatus === "inactive" ? 1 : 0.75 }}
         >
           Ended ({inactiveCount})
         </button>
       </div>
 
       {params.error && (
-        <div
-          style={{
-            marginBottom: "12px",
-            color: "#b91c1c",
-            backgroundColor: "#fee2e2",
-            border: "1px solid #fecaca",
-            borderRadius: "8px",
-            padding: "8px 10px",
-          }}
-        >
+        <div style={{ margin: "0 18px 12px", color: "#b91c1c", backgroundColor: "#fee2e2", border: "1px solid #fecaca", borderRadius: "8px", padding: "8px 10px" }}>
           {params.error}
         </div>
       )}
 
-      <table className="table" data-pagination-mode="server">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("user")}>User <SortIcon field="user" /></th>
-            <th onClick={() => handleSortClick("loginTime")}>Login Time <SortIcon field="loginTime" /></th>
-            <th onClick={() => handleSortClick("logoutTime")}>Logout Time <SortIcon field="logoutTime" /></th>
-            <th>Duration</th>
-            <th>IP Address</th>
-            <th>User Agent</th>
-            <th onClick={() => handleSortClick("status")}>Status <SortIcon field="status" /></th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{resolveUserName(row)}</strong></td>
-              <td style={{ fontSize: "12px" }}>{formatDateTime(row.loginTime)}</td>
-              <td style={{ fontSize: "12px" }}>{formatDateTime(row.logoutTime || null)}</td>
-              <td>{getDuration(row.loginTime, row.logoutTime)}</td>
-              <td><code style={{ fontSize: "11px" }}>{row.ipAddress || "-"}</code></td>
-              <td title={row.userAgent || undefined}>{truncateText(row.userAgent, 25)}</td>
-              <td>
-                <span className={row.isActive ? "is-active" : "is-deactive"} style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-                  <FaCircle style={{ fontSize: "8px" }} />
-                  {row.isActive ? "Active" : "Ended"}
-                </span>
-              </td>
-              <td>
-                <div className="actions-column">
-                  {row.isActive && (
-                    <span
-                      className="action-button"
-                      title="Force Logout"
-                      style={{ color: "#ef4444", cursor: "pointer" }}
-                      onClick={() => void params.onForceLogout(row)}
-                    >
-                      <FaSignOutAlt />
-                    </span>
-                  )}
-                  <span
-                    className="action-button"
-                    title="Edit"
-                    style={{ color: "#2563eb", cursor: "pointer" }}
-                    onClick={() => params.onEdit(row)}
-                  >
-                    <HiOutlinePencilSquare />
-                  </span>
-                  <span
-                    className="action-button"
-                    title="Delete"
-                    style={{ color: "#ef4444", cursor: "pointer" }}
-                    onClick={() => void params.onDelete(row.id)}
-                  >
-                    <RiDeleteBin5Line />
-                  </span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && (
-            <tr>
-              <td colSpan={8} className="no-results">No results found</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+      <DataTable
+        data={normalizedRows}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={params.pagination.page * params.pagination.size + 1}
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No sessions found"
+      />
+      <Pagination
+        currentPage={params.pagination.page + 1}
+        totalPages={totalPages}
+        pageSize={params.pagination.size}
+        totalItems={params.pagination.totalElements}
+        onPageChange={(page) => params.onPageChange(page - 1)}
+        onPageSizeChange={params.onPageSizeChange}
+      />
     </div>
   );
 }
@@ -493,138 +431,79 @@ function Form({ params, users, editingSession, onSave }: FormExtraProps) {
     }
   };
 
+  if (!params.form) return null;
   return (
-    <section
-      style={
-        params.form
-          ? {
-              ...showTransitionAnime,
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              width: "100vw",
-              height: "100vh",
-              zIndex: 1,
-              backgroundColor: "rgba(0,0,0,0.5)",
-            }
-          : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-      }
-    >
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>
-          {editingSession ? "Edit Session" : "Create Session"}
-        </h3>
-
-        <div className="formRow">
-          <label className="label">User *</label>
-          <select name="userId" value={formData.userId} onChange={handleChange} className="select dbColor" disabled={isSubmitting}>
-            <option value="">Select user</option>
-            {users.map((user) => (
-              <option key={user.id} value={user.id}>{user.fullName || user.username}</option>
-            ))}
-          </select>
-        </div>
-        {errors.userId && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.userId}</span></div>}
-
-        <div className="formRow">
-          <label className="label">Login Time *</label>
-          <input
-            type="datetime-local"
-            name="loginTime"
-            value={formData.loginTime}
-            onChange={handleChange}
-            className="input dbColor"
-            disabled={isSubmitting}
-          />
-        </div>
-        {errors.loginTime && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.loginTime}</span></div>}
-
-        <div className="formRow">
-          <label className="label">Is Active</label>
-          <input
-            type="checkbox"
-            name="isActive"
-            checked={formData.isActive}
-            onChange={handleChange}
-            className="checkbox"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        {!formData.isActive && (
-          <>
-            <div className="formRow">
-              <label className="label">Logout Time *</label>
-              <input
-                type="datetime-local"
-                name="logoutTime"
-                value={formData.logoutTime}
-                onChange={handleChange}
-                className="input dbColor"
-                disabled={isSubmitting}
-              />
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingSession ? "Edit Session" : "New Session"}</div>
+              <div className="inv-modal-subtitle">Capture and control authenticated session activity.</div>
             </div>
-            {errors.logoutTime && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.logoutTime}</span></div>}
-          </>
-        )}
-
-        <div className="formRow">
-          <label className="label">IP Address</label>
-          <input
-            name="ipAddress"
-            value={formData.ipAddress}
-            onChange={handleChange}
-            className="input dbColor"
-            placeholder="e.g., 192.168.1.10"
-            maxLength={100}
-            disabled={isSubmitting}
-          />
+          </div>
+          <button className="inv-modal-close" onClick={() => params.setForm(false)}>×</button>
         </div>
-        {errors.ipAddress && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.ipAddress}</span></div>}
-
-        <div className="formRow">
-          <label className="label">User Agent</label>
-          <textarea
-            name="userAgent"
-            rows={3}
-            value={formData.userAgent}
-            onChange={handleChange}
-            className="input dbColor"
-            placeholder="Browser/device information"
-            disabled={isSubmitting}
-          />
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Session Details</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">User</label>
+                <select name="userId" value={formData.userId} onChange={handleChange} className={`inv-select${errors.userId ? " inv-input-error" : ""}`} disabled={isSubmitting}>
+                  <option value="">Select user</option>
+                  {users.map((user) => (
+                    <option key={user.id} value={user.id}>{user.fullName || user.username}</option>
+                  ))}
+                </select>
+                {errors.userId && <span className="inv-error-msg">{errors.userId}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Login Time</label>
+                <input type="datetime-local" name="loginTime" value={formData.loginTime} onChange={handleChange} className={`inv-input${errors.loginTime ? " inv-input-error" : ""}`} disabled={isSubmitting} />
+                {errors.loginTime && <span className="inv-error-msg">{errors.loginTime}</span>}
+              </div>
+              {!formData.isActive && (
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Logout Time</label>
+                  <input type="datetime-local" name="logoutTime" value={formData.logoutTime} onChange={handleChange} className={`inv-input${errors.logoutTime ? " inv-input-error" : ""}`} disabled={isSubmitting} />
+                  {errors.logoutTime && <span className="inv-error-msg">{errors.logoutTime}</span>}
+                </div>
+              )}
+              <div className="inv-field">
+                <label className="inv-label">IP Address</label>
+                <input name="ipAddress" value={formData.ipAddress} onChange={handleChange} className={`inv-input${errors.ipAddress ? " inv-input-error" : ""}`} placeholder="e.g., 192.168.1.10" maxLength={100} disabled={isSubmitting} />
+                {errors.ipAddress && <span className="inv-error-msg">{errors.ipAddress}</span>}
+              </div>
+              <div className="inv-field inv-form-col-span-2">
+                <label className="inv-label">User Agent</label>
+                <textarea name="userAgent" rows={3} value={formData.userAgent} onChange={handleChange} className="inv-textarea" placeholder="Browser and device fingerprint" disabled={isSubmitting} />
+              </div>
+              <div className="inv-field inv-form-col-span-2">
+                <label className="inv-label">Session Token</label>
+                <input name="sessionToken" value={formData.sessionToken} onChange={handleChange} className="inv-input" placeholder="Unique session token" disabled={isSubmitting} />
+              </div>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input type="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} disabled={isSubmitting} />Session currently active</label>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
         </div>
-
-        <div className="formRow">
-          <label className="label">Session Token</label>
-          <input
-            name="sessionToken"
-            value={formData.sessionToken}
-            onChange={handleChange}
-            className="input dbColor"
-            placeholder="Unique token"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        {errors.submit && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.submit}</span></div>}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
             {isSubmitting ? (editingSession ? "Updating..." : "Creating...") : (editingSession ? "Update Session" : "Create Session")}
           </button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>
-            Cancel
-          </button>
         </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
-    </section>
+      </div>
+    </div>
   );
 }
 
 function Button({ params }: FormProps) {
-  return <button onClick={() => params.setForm(true)} className="submit-btn"><FaPlus style={{ marginRight: "8px" }} />Create Session</button>;
+  return <button type="button" onClick={() => params.setForm(true)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Session</button>;
 }
 
 function toDateTimeLocal(value?: string | null): string {
@@ -643,6 +522,3 @@ function toApiLocalDateTime(value: string | Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, pointerEvents: "auto", transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, pointerEvents: "none", transition: "all 0.3s ease-out" };

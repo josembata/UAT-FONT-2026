@@ -1,14 +1,11 @@
-import { useEffect, useState, useMemo } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
+import { useEffect, useState } from "react";
 import { ImStatsBars } from "react-icons/im";
 import useNumberSequences, {
   type NumberSequence,
   type SaveNumberSequenceDTO,
 } from "../../../hooks/master_setup/useNumberSequences";
-import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { DataTable, Pagination, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -112,35 +109,7 @@ export default function NumberSequencesForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof NumberSequence>("sequenceName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-
-  const handleSortClick = (field: keyof NumberSequence) => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: keyof NumberSequence }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
-
   const filteredData = params.rows;
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aVal = a[sortField];
-    const bVal = b[sortField];
-    if (typeof aVal === "string" && typeof bVal === "string") {
-      return sortDirection === "asc" ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
-    }
-    if (typeof aVal === "number" && typeof bVal === "number") {
-      return sortDirection === "asc" ? aVal - bVal : bVal - aVal;
-    }
-    return 0;
-  });
 
   const totalCount = params.pagination.totalElements;
   const visibleCount = filteredData.length;
@@ -158,83 +127,86 @@ function Data({ params }: DataProps) {
     });
   };
 
+  const columns: Column<NumberSequence>[] = [
+    {
+      key: "sequenceCode",
+      label: "Code",
+      sortable: true,
+      width: "130px",
+      render: (value) => <span style={{ fontFamily: "var(--inv-font-display)", fontWeight: 700, fontSize: 12, color: "var(--inv-ink-700)", letterSpacing: "0.04em" }}>{value}</span>,
+    },
+    {
+      key: "sequenceName",
+      label: "Sequence",
+      sortable: true,
+      width: "220px",
+      render: (value) => <span style={{ fontWeight: 600, color: "var(--inv-ink-900)" }}>{value}</span>,
+    },
+    {
+      key: "id",
+      label: "Preview",
+      render: (_, row) => (
+        <span style={{ background: "#f1f5f9", padding: "2px 8px", borderRadius: 6, fontSize: 12, fontFamily: "monospace", color: "var(--inv-ink-700)" }}>
+          {generatePreview(row)}
+        </span>
+      ),
+    },
+    { key: "currentValue", label: "Current", sortable: true, align: "right", width: "130px", render: (value) => Number(value).toLocaleString() },
+    { key: "incrementBy", label: "Increment", sortable: true, align: "center", width: "110px" },
+    { key: "padLength", label: "Pad", sortable: true, align: "center", width: "90px" },
+    { key: "updatedAt", label: "Last Updated", sortable: true, width: "150px", render: (value) => <span style={{ fontSize: 12, color: "var(--inv-ink-500)" }}>{formatDate(value)}</span> },
+  ];
+
+  const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
+
   return (
-    <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Number Sequences</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: 15 }} />
-            <span>{visibleCount} on this page of {totalCount} Sequences</span>
-          </span>
-        </h2>
-        <div className="top-sub-container-right">
-          <button onClick={params.onOpenCreate} className="submit-btn" type="button">
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Number Sequences</div>
+          <div className="inv-toolbar-sub">Master Setup</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{visibleCount} / {totalCount}</span>
+          </div>
+          <div className="inv-search-wrap">
+            <input className="inv-search" type="text" placeholder="Search sequences..." value={params.query} onChange={(e) => params.setQuery(e.target.value)} />
+          </div>
+          <button
+            type="button"
+            className="inv-action-btn inv-action-btn-secondary"
+            onClick={() => void params.onRefresh()}
+            disabled={params.loading}
+          >
+            <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
+          </button>
+          <button onClick={params.onOpenCreate} className="inv-btn-create" type="button">
+            <span className="inv-btn-create-icon">+</span>
             Create Sequence
           </button>
-          <button
-            className="submit-btn"
-            onClick={() => void params.onRefresh()}
-            style={{ marginLeft: "10px", backgroundColor: "#64748b" }}
-            disabled={params.loading}
-            type="button"
-          >
-            {params.loading ? "Refreshing..." : "Refresh"}
-          </button>
-          <div className="table-search">
-            <input type="text" placeholder="Search sequences..." value={params.query} onChange={(e) => params.setQuery(e.target.value)} />
-          </div>
         </div>
       </div>
 
-      <table className="table" data-pagination-mode="server">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("sequenceCode")}>Code <SortIcon field="sequenceCode" /></th>
-            <th onClick={() => handleSortClick("sequenceName")}>Name <SortIcon field="sequenceName" /></th>
-            <th>Preview</th>
-            <th onClick={() => handleSortClick("currentValue")}>Current <SortIcon field="currentValue" /></th>
-            <th onClick={() => handleSortClick("incrementBy")}>Increment <SortIcon field="incrementBy" /></th>
-            <th onClick={() => handleSortClick("padLength")}>Pad <SortIcon field="padLength" /></th>
-            <th onClick={() => handleSortClick("updatedAt")}>Last Updated <SortIcon field="updatedAt" /></th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.sequenceCode}</strong></td>
-              <td>{row.sequenceName}</td>
-              <td>
-                <code
-                  style={{
-                    background: "#f1f5f9",
-                    padding: "2px 8px",
-                    borderRadius: "4px",
-                    fontSize: "12px",
-                    fontFamily: "monospace",
-                  }}
-                >
-                  {generatePreview(row)}
-                </code>
-              </td>
-              <td>{row.currentValue.toLocaleString()}</td>
-              <td>{row.incrementBy}</td>
-              <td>{row.padLength}</td>
-              <td style={{ fontSize: "12px" }}>{formatDate(row.updatedAt)}</td>
-              <td>
-                <div className="actions-column">
-                  <span className="action-button" title="Delete" onClick={() => void params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span>
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && <tr><td colSpan={8} className="no-results">No results found</td></tr>}
-        </tbody>
-      </table>
-      <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+      <DataTable
+        data={filteredData}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={params.pagination.page * params.pagination.size + 1}
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No sequences found"
+      />
+      <Pagination
+        currentPage={params.pagination.page + 1}
+        totalPages={totalPages}
+        pageSize={params.pagination.size}
+        totalItems={params.pagination.totalElements}
+        onPageChange={(page) => params.onPageChange(page - 1)}
+        onPageSizeChange={params.onPageSizeChange}
+      />
     </div>
   );
 }
@@ -368,119 +340,80 @@ function Form({ params, editingSequence, setEditingSequence, onSave }: FormExten
     return `${formData.prefix}${paddedNumber}${formData.suffix}`;
   };
 
+  if (!params.form) return null;
   return (
-    <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1 } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}>
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>
-          {editingSequence ? "Edit Number Sequence" : "Create Number Sequence"}
-        </h3>
-
-        <div className="formRow">
-          <label className="label">Sequence Code *</label>
-          <input
-            className="input dbColor"
-            name="sequenceCode"
-            value={formData.sequenceCode}
-            onChange={handleChange}
-            placeholder="e.g., INV"
-            maxLength={50}
-            style={{ textTransform: "uppercase" }}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.sequenceCode && <span className="error">{errors.sequenceCode}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Sequence Name *</label>
-          <input
-            className="input dbColor"
-            name="sequenceName"
-            value={formData.sequenceName}
-            onChange={handleChange}
-            placeholder="e.g., Invoice Number"
-            maxLength={150}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.sequenceName && <span className="error">{errors.sequenceName}</span>}
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-          <div>
-            <div className="formRow">
-              <label className="label">Prefix</label>
-              <input className="input dbColor" name="prefix" value={formData.prefix} onChange={handleChange} placeholder="e.g., INV-" maxLength={20} disabled={isSubmitting} />
-            </div>
-            <div style={{ width: "100%", display: "flex" }}>
-              {errors.prefix && <span className="error">{errors.prefix}</span>}
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { setEditingSequence(null); params.setForm(false); } }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingSequence ? "Edit Number Sequence" : "New Number Sequence"}</div>
+              <div className="inv-modal-subtitle">Control prefixes, counters, increments, and formatting rules.</div>
             </div>
           </div>
-          <div>
-            <div className="formRow">
-              <label className="label">Suffix</label>
-              <input className="input dbColor" name="suffix" value={formData.suffix} onChange={handleChange} placeholder="e.g., -24" maxLength={20} disabled={isSubmitting} />
+          <button className="inv-modal-close" onClick={() => { setEditingSequence(null); params.setForm(false); }}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Sequence Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Sequence Code</label>
+                <input className={`inv-input${errors.sequenceCode ? " inv-input-error" : ""}`} name="sequenceCode" value={formData.sequenceCode} onChange={handleChange} placeholder="e.g., INV" maxLength={50} style={{ textTransform: "uppercase" }} disabled={isSubmitting} />
+                {errors.sequenceCode && <span className="inv-error-msg">{errors.sequenceCode}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Sequence Name</label>
+                <input className={`inv-input${errors.sequenceName ? " inv-input-error" : ""}`} name="sequenceName" value={formData.sequenceName} onChange={handleChange} placeholder="e.g., Invoice Number" maxLength={150} disabled={isSubmitting} />
+                {errors.sequenceName && <span className="inv-error-msg">{errors.sequenceName}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">Prefix</label>
+                <input className={`inv-input${errors.prefix ? " inv-input-error" : ""}`} name="prefix" value={formData.prefix} onChange={handleChange} placeholder="e.g., INV-" maxLength={20} disabled={isSubmitting} />
+                {errors.prefix && <span className="inv-error-msg">{errors.prefix}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">Suffix</label>
+                <input className={`inv-input${errors.suffix ? " inv-input-error" : ""}`} name="suffix" value={formData.suffix} onChange={handleChange} placeholder="e.g., -24" maxLength={20} disabled={isSubmitting} />
+                {errors.suffix && <span className="inv-error-msg">{errors.suffix}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">Current Value</label>
+                <input className={`inv-input${errors.currentValue ? " inv-input-error" : ""}`} type="number" name="currentValue" value={formData.currentValue} onChange={handleChange} min="0" disabled={isSubmitting} />
+                {errors.currentValue && <span className="inv-error-msg">{errors.currentValue}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">Increment By</label>
+                <input className={`inv-input${errors.incrementBy ? " inv-input-error" : ""}`} type="number" name="incrementBy" value={formData.incrementBy} onChange={handleChange} min="1" disabled={isSubmitting} />
+                {errors.incrementBy && <span className="inv-error-msg">{errors.incrementBy}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">Pad Length</label>
+                <select className={`inv-select${errors.padLength ? " inv-input-error" : ""}`} name="padLength" value={formData.padLength} onChange={handleChange} disabled={isSubmitting}>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+                {errors.padLength && <span className="inv-error-msg">{errors.padLength}</span>}
+              </div>
+              <div className="inv-checkbox-group">
+                <div className="inv-label" style={{ marginBottom: "8px" }}>Next Number Preview</div>
+                <div style={{ fontSize: "20px", fontWeight: 700, fontFamily: "var(--inv-font-display)", color: "var(--inv-ink-900)" }}>
+                  {generatePreview() || "-"}
+                </div>
+              </div>
             </div>
-            <div style={{ width: "100%", display: "flex" }}>
-              {errors.suffix && <span className="error">{errors.suffix}</span>}
-            </div>
           </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
         </div>
-
-        <div className="formRow">
-          <label className="label">Current Value</label>
-          <input className="input dbColor" type="number" name="currentValue" value={formData.currentValue} onChange={handleChange} min="0" disabled={isSubmitting} />
-        </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.currentValue && <span className="error">{errors.currentValue}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Increment By</label>
-          <input className="input dbColor" type="number" name="incrementBy" value={formData.incrementBy} onChange={handleChange} min="1" disabled={isSubmitting} />
-        </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.incrementBy && <span className="error">{errors.incrementBy}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Pad Length</label>
-          <select className="select dbColor" name="padLength" value={formData.padLength} onChange={handleChange} disabled={isSubmitting}>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.padLength && <span className="error">{errors.padLength}</span>}
-        </div>
-
-        <div style={{ backgroundColor: "#f8fafc", padding: "15px", borderRadius: "8px", marginTop: "10px", textAlign: "center" }}>
-          <small style={{ color: "#64748b" }}>Next Number Preview:</small>
-          <div style={{ fontSize: "20px", fontWeight: "bold", marginTop: "5px", fontFamily: "monospace" }}>
-            {generatePreview() || "-"}
-          </div>
-        </div>
-
-        {errors.submit && (
-          <div style={{ width: "100%", marginTop: "10px" }}>
-            <span className="error">{errors.submit}</span>
-          </div>
-        )}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => { setEditingSequence(null); params.setForm(false); }} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
             {isSubmitting ? "Saving..." : editingSequence ? "Update Sequence" : "Create Sequence"}
           </button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => { setEditingSequence(null); params.setForm(false); }} disabled={isSubmitting}>Cancel</button>
         </div>
-      </form>
-      <div onClick={() => { setEditingSequence(null); params.setForm(false); }}><Overlay /></div>
-    </section>
+      </div>
+    </div>
   );
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, pointerEvents: "auto", transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, pointerEvents: "none", transition: "all 0.3s ease-out" };

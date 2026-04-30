@@ -1,12 +1,9 @@
 import { useState, useEffect } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
 import useCountries from "../../../hooks/master_setup/useCountries";
 import type { Country, CreateCountryDTO } from "../../../hooks/master_setup/useCountries";
-import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
-import { DataTable, TableContainer, SearchInput, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
+import { DataTable, Pagination, Badge, type Column } from "../DataTable";
 
 interface FormProps {
   params: {
@@ -34,25 +31,6 @@ interface DataProps {
     onPageSizeChange: (size: number) => void;
   };
 }
-
-const showTransitionAnime: React.CSSProperties = {
-  position: "fixed",
-  top: "0px",
-  left: "0px",
-  opacity: 1,
-  pointerEvents: "auto",
-  transition: "all 0.3s ease-out",
-  boxShadow: '1px 2px 20px',
-};
-
-const hideTransitionAnime: React.CSSProperties = {
-  position: "fixed",
-  top: "500px",
-  left: "50px",
-  opacity: 0,
-  pointerEvents: "none",
-  transition: "all 0.3s ease-out",
-};
 
 export default function CountriesForm() {
   const { 
@@ -102,16 +80,6 @@ export default function CountriesForm() {
     setForm(true);
   };
 
-  if (loading && countries.length === 0) {
-    return (
-      <div className="table-container">
-        <div style={{ textAlign: 'center', padding: '40px' }}>
-          <p>Loading countries...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div style={{ position: 'relative' }}>
       <Data 
@@ -157,40 +125,54 @@ function Data({ params }: DataProps) {
     { key: 'isActive', label: 'Status', sortable: true, width: '120px', render: (value) => <Badge variant={value ? 'success' : 'danger'}>{value ? 'Active' : 'Inactive'}</Badge> },
   ];
 
+  const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
   return (
-    <div className="p-0">
-      <TableContainer
-        title="Countries Database"
-        stats={
-          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
-            <ImStatsBars className="h-4 w-4" />
-            <span className="text-sm font-semibold">{params.countries.length} on this page of {params.pagination.totalElements} Countries</span>
-          </div>
-        }
-        actions={
-          <>
-            <SearchInput value={params.query} onChange={params.setQuery} placeholder="Search countries..." />
-            <RefreshButton onClick={params.onRefresh} />
-            <CreateButton onClick={params.onOpenCreate}>Create Country</CreateButton>
-          </>
-        }
-      >
-        <div className="mb-4 flex gap-2">
-          <button onClick={() => params.setFilterStatus("all")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "all" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>All</button>
-          <button onClick={() => params.setFilterStatus("active")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "active" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>Active</button>
-          <button onClick={() => params.setFilterStatus("inactive")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "inactive" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>Inactive</button>
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Countries</div>
+          <div className="inv-toolbar-sub">Master Setup</div>
         </div>
-        <DataTable
-          data={params.countries}
-          columns={columns}
-          rowKey="id"
-          loading={params.loading}
-          onEdit={params.onEdit}
-          onDelete={(row) => params.onDelete(row.id)}
-          emptyMessage="No countries found"
-        />
-        <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
-      </TableContainer>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{params.countries.length} / {params.pagination.totalElements}</span>
+          </div>
+          <div className="inv-search-wrap">
+            <input className="inv-search" value={params.query} onChange={(e) => params.setQuery(e.target.value)} placeholder="Search countries..." />
+          </div>
+          <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
+            <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
+          </button>
+          <button type="button" className="inv-btn-create" onClick={params.onOpenCreate}>
+            <span className="inv-btn-create-icon">+</span>
+            Create Country
+          </button>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 18px", flexWrap: "wrap" }}>
+        <button type="button" onClick={() => params.setFilterStatus("all")} className="inv-action-btn inv-action-btn-primary" style={{ opacity: params.filterStatus === "all" ? 1 : 0.75 }}>All</button>
+        <button type="button" onClick={() => params.setFilterStatus("active")} className="inv-action-btn inv-action-btn-success" style={{ opacity: params.filterStatus === "active" ? 1 : 0.75 }}>Active</button>
+        <button type="button" onClick={() => params.setFilterStatus("inactive")} className="inv-action-btn inv-action-btn-danger" style={{ opacity: params.filterStatus === "inactive" ? 1 : 0.75 }}>Inactive</button>
+      </div>
+      <DataTable
+        data={params.countries}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={params.pagination.page * params.pagination.size + 1}
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No countries found"
+      />
+      <Pagination
+        currentPage={params.pagination.page + 1}
+        totalPages={totalPages}
+        pageSize={params.pagination.size}
+        totalItems={params.pagination.totalElements}
+        onPageChange={(page) => params.onPageChange(page - 1)}
+        onPageSizeChange={params.onPageSizeChange}
+      />
     </div>
   );
 }
@@ -277,137 +259,58 @@ function Form({ params, onSave, editingCountry, setEditingCountry }: FormExtende
     }
   };
 
+  if (!params.form) return null;
   return (
-    <section
-      style={
-        params.form
-          ? {
-              ...showTransitionAnime,
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              position: "fixed",
-              top: "0px",
-              left: "0px",
-              width: "100vw",
-              height: "100vh",
-              zIndex: 1,
-              backgroundColor: "rgba(0,0,0,0.5)",
-            }
-          : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-      }
-    >
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: '20px', textAlign: 'center', color: '#333' }}>
-          {editingCountry ? 'Edit Country' : 'Add New Country'}
-        </h3>
-
-        <div className="formRow">
-          <label className="label">ISO Code 2 *</label>
-          <input
-            className="input dbColor"
-            name="isoCode2"
-            value={formData.isoCode2}
-            onChange={handleChange}
-            maxLength={2}
-            placeholder="e.g., US"
-            style={{ textTransform: 'uppercase' }}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.isoCode2 && <span className="error">{errors.isoCode2}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">ISO Code 3</label>
-          <input
-            className="input dbColor"
-            name="isoCode3"
-            value={formData.isoCode3}
-            onChange={handleChange}
-            maxLength={3}
-            placeholder="e.g., USA"
-            style={{ textTransform: 'uppercase' }}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.isoCode3 && <span className="error">{errors.isoCode3}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Country Name *</label>
-          <input
-            className="input dbColor"
-            name="countryName"
-            value={formData.countryName}
-            onChange={handleChange}
-            placeholder="e.g., United States"
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.countryName && <span className="error">{errors.countryName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Nationality</label>
-          <input
-            className="input dbColor"
-            name="nationalityName"
-            value={formData.nationalityName}
-            onChange={handleChange}
-            placeholder="e.g., American"
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.nationalityName && <span className="error">{errors.nationalityName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Is Active</label>
-          <input
-            className="checkbox"
-            type="checkbox"
-            name="isActive"
-            checked={formData.isActive}
-            onChange={handleChange}
-            disabled={isSubmitting}
-          />
-        </div>
-
-        {errors.submit && (
-          <div style={{ width: "100%", display: 'flex', marginBottom: '10px' }}>
-            <span className="error">{errors.submit}</span>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { setEditingCountry(null); params.setForm(false); } }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingCountry ? "Edit Country" : "New Country"}</div>
+              <div className="inv-modal-subtitle">Register country identifiers, naming, and active status.</div>
+            </div>
           </div>
-        )}
-
-        <div className="formRowSubmit">
-          <button
-            className="submit pbColor lColor1"
-            type="button"
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? 'Saving...' : (editingCountry ? 'Update Country' : 'Create Country')}
-          </button>
-
-          <button
-            className="submit lColor1 cancel-button"
-            type="button"
-            onClick={() => { setEditingCountry(null); params.setForm(false); }}
-            disabled={isSubmitting}
-          >
-            Cancel
+          <button className="inv-modal-close" onClick={() => { setEditingCountry(null); params.setForm(false); }}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Country Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">ISO Code 2</label>
+                <input className={`inv-input${errors.isoCode2 ? " inv-input-error" : ""}`} name="isoCode2" value={formData.isoCode2} onChange={handleChange} maxLength={2} placeholder="e.g., US" style={{ textTransform: "uppercase" }} disabled={isSubmitting} />
+                {errors.isoCode2 && <span className="inv-error-msg">{errors.isoCode2}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">ISO Code 3</label>
+                <input className={`inv-input${errors.isoCode3 ? " inv-input-error" : ""}`} name="isoCode3" value={formData.isoCode3} onChange={handleChange} maxLength={3} placeholder="e.g., USA" style={{ textTransform: "uppercase" }} disabled={isSubmitting} />
+                {errors.isoCode3 && <span className="inv-error-msg">{errors.isoCode3}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Country Name</label>
+                <input className={`inv-input${errors.countryName ? " inv-input-error" : ""}`} name="countryName" value={formData.countryName} onChange={handleChange} placeholder="e.g., United States" disabled={isSubmitting} />
+                {errors.countryName && <span className="inv-error-msg">{errors.countryName}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">Nationality</label>
+                <input className={`inv-input${errors.nationalityName ? " inv-input-error" : ""}`} name="nationalityName" value={formData.nationalityName} onChange={handleChange} placeholder="e.g., American" disabled={isSubmitting} />
+                {errors.nationalityName && <span className="inv-error-msg">{errors.nationalityName}</span>}
+              </div>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input type="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} disabled={isSubmitting} />Country is active</label>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => { setEditingCountry(null); params.setForm(false); }} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? "Saving..." : (editingCountry ? "Update Country" : "Create Country")}
           </button>
         </div>
-      </form>
-
-      <div onClick={() => { setEditingCountry(null); params.setForm(false); }}>
-        <Overlay />
       </div>
-    </section>
+    </div>
   );
 }

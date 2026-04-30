@@ -1,5 +1,7 @@
 import { useContext, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { HiArrowPath, HiArrowRight, HiOutlineEnvelopeOpen, HiOutlineShieldCheck } from "react-icons/hi2";
+import { RiSparklingLine } from "react-icons/ri";
 import TopNavBar from "../../home/components/topNavBar";
 import './auth.css';
 import VeryEmailService from "../services/verifyEmail";
@@ -180,58 +182,123 @@ export default function VerifyEmailPage() {
     <div className="auth-page">
       <TopNavBar />
 
-      <div className="auth-wrapper">
-        <h1 className="auth-title">Verify Email</h1>
+      <div className="auth-shell">
+        <section className="auth-showcase">
+          <div className="auth-showcase-top">
+            <span className="auth-badge">
+              <RiSparklingLine />
+              Activation Checkpoint
+            </span>
+            <h1>Verify once. Enter a stronger platform.</h1>
+            <p>
+              Confirm the code delivered to your email to activate access and continue into the
+              investor and fund operations workspace.
+            </p>
 
-        <form className="auth-form">
-          <div className="input-group">
-            <label>Verification Code</label>
-            <input 
-              type="text" 
-              placeholder="Enter code" 
-              value={code} 
-              onChange={e => setcode(e.target.value)} 
-            />
-          </div>
-
-          {error && <div className="error">{error}</div>}
-          
-          {verifyAttemptsLeft !== null && verifyAttemptsLeft > 0 && (
-            <div className="attempts-info">
-              Attempts remaining: {verifyAttemptsLeft}
+            <div className="auth-metrics">
+              <div className="auth-metric">
+                <span className="auth-metric-value">Email</span>
+                <span className="auth-metric-label">Identity anchor</span>
+              </div>
+              <div className="auth-metric">
+                <span className="auth-metric-value">Timed</span>
+                <span className="auth-metric-label">Code control</span>
+              </div>
+              <div className="auth-metric">
+                <span className="auth-metric-value">Safe</span>
+                <span className="auth-metric-label">Activation path</span>
+              </div>
             </div>
-          )}
 
-          <button 
-            type="button" 
-            className="auth-btn" 
-            onClick={handleClick}
-            disabled={loadingVerify || loading}
-          >
-            {loadingVerify ? <LoadingSpinner/> : "Verify Email"}
-          </button>
-          
-          {resendAttempts && (
-            <button 
-              type="button" 
-              className="auth-btn" 
-              onClick={handleResendCode}
-              disabled={loading || loadingVerify || cooldown !== null}
-            >
-              {loading ? (
-                <LoadingSpinner/>
-              ) : cooldown ? (
-                `Wait ${cooldown}s`
-              ) : (
-                "Resend Code"
+            <div className="auth-trust-band">
+              <span className="auth-trust-item">
+                <HiOutlineEnvelopeOpen />
+                Verification code sent to registered email
+              </span>
+              <span className="auth-trust-item">
+                <HiOutlineShieldCheck />
+                Attempt-aware validation
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="auth-panel">
+          <div className="auth-card">
+            <div className="auth-card-head">
+              <div>
+                <span className="auth-kicker">
+                  <HiOutlineEnvelopeOpen />
+                  Email Verification
+                </span>
+                <h2 className="auth-title">Verify your email</h2>
+                <p className="auth-subtitle">
+                  Enter the numeric code sent to <strong>{authGlobal?.user?.email ?? "your registered email"}</strong> to complete activation.
+                </p>
+              </div>
+              <span className="auth-chip">Final activation step</span>
+            </div>
+
+            <form className="auth-form">
+              <div className="input-group">
+                <label>Verification Code</label>
+                <input 
+                  type="text" 
+                  placeholder="Enter code" 
+                  value={code} 
+                  onChange={e => setcode(e.target.value)} 
+                />
+              </div>
+
+              <div className="auth-inline-note">
+                <HiOutlineShieldCheck />
+                Verification protects activation and ensures access lands in the correct workspace.
+              </div>
+
+              {error && <div className="error">{error}</div>}
+              
+              {verifyAttemptsLeft !== null && verifyAttemptsLeft > 0 && (
+                <div className="attempts-info">
+                  Attempts remaining: {verifyAttemptsLeft}
+                </div>
               )}
-            </button>
-          )}
 
-          <span className="link-text" onClick={() => navigate("/auth/sign-in")}>
-            Back to Sign In
-          </span>
-        </form>
+              <div className="auth-actions">
+                <button 
+                  type="button" 
+                  className="auth-btn" 
+                  onClick={handleClick}
+                  disabled={loadingVerify || loading}
+                >
+                  {loadingVerify ? <LoadingSpinner/> : <><span>Verify Email</span><HiArrowRight /></>}
+                </button>
+                
+                {resendAttempts && (
+                  <button 
+                    type="button" 
+                    className="auth-btn auth-btn-secondary" 
+                    onClick={handleResendCode}
+                    disabled={loading || loadingVerify || cooldown !== null}
+                  >
+                    {loading ? (
+                      <LoadingSpinner/>
+                    ) : cooldown ? (
+                      `Wait ${cooldown}s`
+                    ) : (
+                      <><span>Resend Code</span><HiArrowPath /></>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <div className="auth-links">
+                <span className="link-text" onClick={() => navigate("/auth/sign-in")}>
+                  Back to Sign In
+                </span>
+              </div>
+            </form>
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { MdKeyboardArrowRight, MdOutlineSettings } from "react-icons/md";
 import { CiSquarePlus } from "react-icons/ci";
 import { FaMoneyBills } from "react-icons/fa6";
 import { RiFundsLine, RiRefund2Fill } from "react-icons/ri";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import companyLogo from "/alphalogo.png";
 import { api } from "../../../config/api";
 
@@ -18,6 +18,7 @@ interface Props {
         setSubContents: (arg: SubContentType | null) => void,
         miniSubCurrentMenu: string | null,
         setMiniSubCurrentMenu: (arg: string) => void,
+        appTheme: "executive" | "public",
     }
 }
 
@@ -195,12 +196,12 @@ const MENU_SECTIONS: MenuSection[] = [
 
 export default function SideNavContents({ params }: Props) {
     const navigate = useNavigate();
+    const location = useLocation();
     const [showSubMenu, setShowSubMenu] = useState(false);
     const [activeMenu, setActiveMenu] = useState<string | null>(null);
     const [expandedSubMenu, setExpandedSubMenu] = useState<string | null>(null);
     const [miniSubItems, setMiniSubItems] = useState<MenuLeaf[]>([]);
     const [resourceAccess, setResourceAccess] = useState<Record<string, boolean>>({});
-    const [accessLoaded, setAccessLoaded] = useState(false);
 
     useEffect(() => {
         let isMounted = true;
@@ -215,10 +216,6 @@ export default function SideNavContents({ params }: Props) {
             } catch {
                 if (isMounted) {
                     setResourceAccess({});
-                }
-            } finally {
-                if (isMounted) {
-                    setAccessLoaded(true);
                 }
             }
         }
@@ -252,6 +249,12 @@ export default function SideNavContents({ params }: Props) {
     const visibleSectionMap = useMemo(() => {
         return Object.fromEntries(visibleSections.map((section) => [section.key, section]));
     }, [visibleSections]);
+    const isPublicTheme = params.appTheme === "public";
+
+    const pathParts = useMemo(() => location.pathname.split("/").filter(Boolean), [location.pathname]);
+    const currentSectionKey = pathParts[1] ?? null;
+    const currentSubRoute = pathParts[2] ?? null;
+    const currentMiniRoute = pathParts[3] ?? null;
 
     useEffect(() => {
         if (params.subContents && visibleSectionMap[params.subContents.menu]) {
@@ -266,6 +269,28 @@ export default function SideNavContents({ params }: Props) {
             return () => clearTimeout(timer);
         }
     }, [activeMenu, params.subContents, visibleSectionMap]);
+
+    useEffect(() => {
+        if (!currentSectionKey) {
+            return;
+        }
+
+        const activeSection = visibleSectionMap[currentSectionKey];
+        if (!activeSection) {
+            return;
+        }
+
+        setActiveMenu(activeSection.key);
+        setShowSubMenu(true);
+
+        if (activeSection.groups && currentSubRoute) {
+            const matchingGroup = activeSection.groups.find((group) => normalizePathToken(group.label) === currentSubRoute);
+            if (matchingGroup) {
+                setExpandedSubMenu(matchingGroup.label);
+                setMiniSubItems(matchingGroup.items);
+            }
+        }
+    }, [currentSectionKey, currentSubRoute, visibleSectionMap]);
 
     const handleSubMenuClick = (subMenuItem: string, mainMenu: string) => {
         const section = visibleSectionMap[mainMenu];
@@ -318,18 +343,21 @@ export default function SideNavContents({ params }: Props) {
         >
             {section.groups?.map((group) => {
                 const isExpanded = expandedSubMenu === group.label;
-
-                const isActiveGroup = params.subCurrentMenu === group.label;
+                const isActiveGroup = (section.key === currentSectionKey && normalizePathToken(group.label) === currentSubRoute) || params.subCurrentMenu === group.label;
 
                 return (
                     <div key={group.label} className="flex flex-col">
                         <button
                             onClick={() => handleSubMenuClick(group.label, section.key)}
                             className={`
-                                group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200
+                                group flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200
                                 ${isActiveGroup 
-                                    ? 'text-purple-600' 
-                                    : 'text-slate-600 hover:text-purple-600'}
+                                    ? isPublicTheme
+                                        ? 'bg-[rgba(23,32,51,0.06)] text-[#7b5d18]'
+                                        : 'bg-[rgba(255,255,255,0.08)] text-[var(--color-gold-300)]'
+                                    : isPublicTheme
+                                        ? 'text-[#60758b] hover:text-[#172033]'
+                                        : 'text-[rgba(237,242,247,0.62)] hover:text-[var(--color-gold-300)]'}
                             `}
                         >
                             <CiSquarePlus className="h-4 w-4 flex-shrink-0 transition-transform group-hover:scale-110" />
@@ -342,19 +370,27 @@ export default function SideNavContents({ params }: Props) {
                         {isExpanded && (
                             <div className="flex flex-col gap-1 overflow-hidden pl-6 pt-1.5 transition-all duration-200">
                                 {miniSubItems.map((item) => {
-                                    const isActiveMiniSub = params.miniSubCurrentMenu === item.label;
+                                    const isActiveMiniSub = (section.key === currentSectionKey && normalizePathToken(group.label) === currentSubRoute && item.routeSegment === currentMiniRoute) || params.miniSubCurrentMenu === item.label;
                                     return (
                                         <button
                                             key={item.label}
                                             onClick={() => handleMiniSubClick(item, section.key, group.label)}
                                             className={`
-                                                group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-all
+                                                group flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-xs transition-all
                                                 ${isActiveMiniSub 
-                                                    ? 'text-purple-600 font-semibold pl-3' 
-                                                    : 'text-slate-600 hover:text-purple-600 hover:pl-3'}
+                                                    ? isPublicTheme
+                                                        ? 'bg-[rgba(196,155,64,0.14)] pl-3 font-semibold text-[#172033]'
+                                                        : 'bg-[rgba(201,169,97,0.14)] pl-3 font-semibold text-white'
+                                                    : isPublicTheme
+                                                        ? 'text-[#60758b] hover:pl-3 hover:text-[#172033]'
+                                                        : 'text-[rgba(237,242,247,0.62)] hover:pl-3 hover:text-white'}
                                             `}
                                         >
-                                            <span className={`text-[8px] ${isActiveMiniSub ? 'text-purple-600' : 'text-purple-400'}`}>●</span>
+                                            <span className={`text-[8px] ${
+                                                isActiveMiniSub
+                                                    ? isPublicTheme ? 'text-[#7b5d18]' : 'text-[var(--color-gold-300)]'
+                                                    : isPublicTheme ? 'text-[rgba(23,32,51,0.28)]' : 'text-[rgba(255,255,255,0.34)]'
+                                            }`}>●</span>
                                             <span>{item.label}</span>
                                         </button>
                                     );
@@ -366,16 +402,20 @@ export default function SideNavContents({ params }: Props) {
             })}
 
             {section.items?.map((item) => {
-                const isActiveItem = params.subCurrentMenu === item.label;
+                const isActiveItem = (section.key === currentSectionKey && item.routeSegment === currentSubRoute) || params.subCurrentMenu === item.label;
                 return (
                     <button
                         key={item.label}
                         onClick={() => handleSubMenuClick(item.label, section.key)}
                         className={`
-                            group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all
+                            group flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all
                             ${isActiveItem 
-                                ? 'text-purple-600' 
-                                : 'text-slate-600 hover:text-purple-600'}
+                                ? isPublicTheme
+                                    ? 'bg-[rgba(23,32,51,0.06)] text-[#7b5d18]'
+                                    : 'bg-[rgba(255,255,255,0.08)] text-[var(--color-gold-300)]'
+                                : isPublicTheme
+                                    ? 'text-[#60758b] hover:text-[#172033]'
+                                    : 'text-[rgba(237,242,247,0.62)] hover:text-[var(--color-gold-300)]'}
                         `}
                     >
                         <CiSquarePlus className="h-4 w-4 flex-shrink-0 transition-transform group-hover:scale-110" />
@@ -405,10 +445,29 @@ export default function SideNavContents({ params }: Props) {
     };
 
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
             {/* Logo */}
-            <div className="mb-6 flex items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 via-pink-600 to-purple-700 p-5 shadow-xl shadow-purple-500/50 pulse-glow">
-                <img src={companyLogo} className="h-16 w-auto drop-shadow-2xl" alt="Company Logo" />
+            <div className={`mb-3 overflow-hidden rounded-[28px] p-5 ${
+                isPublicTheme
+                    ? "border border-[rgba(23,32,51,0.08)] bg-[linear-gradient(160deg,rgba(255,255,255,0.96),rgba(245,240,231,0.96))] shadow-[0_16px_36px_rgba(18,27,42,0.08)]"
+                    : "border border-white/10 bg-[linear-gradient(160deg,rgba(9,26,48,0.96),rgba(10,68,88,0.94))] shadow-[0_28px_60px_rgba(1,10,24,0.42)]"
+            }`}>
+                <div className={`mb-4 flex items-center justify-center rounded-[22px] p-4 ${
+                    isPublicTheme
+                        ? "border border-[rgba(23,32,51,0.08)] bg-[radial-gradient(circle_at_top,rgba(196,155,64,0.18),transparent_55%),rgba(255,255,255,0.86)]"
+                        : "border border-white/10 bg-[radial-gradient(circle_at_top,rgba(201,169,97,0.28),transparent_55%),rgba(255,255,255,0.05)]"
+                }`}>
+                    <img
+                        src={companyLogo}
+                        className={`h-16 w-auto rounded-[18px] border border-[rgba(23,32,51,0.12)] bg-[radial-gradient(circle_at_top,rgba(201,169,97,0.22),transparent_56%),linear-gradient(135deg,#12213a_0%,#1d3557_58%,#2b4a78_100%)] p-2 shadow-[0_12px_24px_rgba(17,25,40,0.16)] ${isPublicTheme ? "" : "drop-shadow-[0_14px_30px_rgba(0,0,0,0.38)]"}`}
+                        alt="Company Logo"
+                    />
+                </div>
+                <div className="text-left">
+                    <p className={`text-[10px] font-semibold uppercase tracking-[0.32em] ${isPublicTheme ? "text-[#7d6217]" : "text-[rgba(255,255,255,0.56)]"}`}>Command center</p>
+                    <p className={`mt-2 text-base font-black ${isPublicTheme ? "text-[#172033]" : "text-white"}`}>Premium fund operations</p>
+                    <p className={`mt-1 text-xs leading-5 ${isPublicTheme ? "text-[#5d697e]" : "text-[rgba(255,255,255,0.7)]"}`}>Elegant control, fast navigation, and a calmer operator experience.</p>
+                </div>
             </div>
 
             {/* Dashboard Link */}
@@ -420,50 +479,55 @@ export default function SideNavContents({ params }: Props) {
                     params.setMiniSubCurrentMenu("dashboard");
                 }}
                 className={`
-                    group flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300
+                    group flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold transition-all duration-300
                     ${params.currentMenu === "dashboard" 
-                        ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50 scale-105' 
-                        : 'text-slate-700 hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50 hover:text-purple-700 hover:shadow-md hover:scale-105'}
+                        ? isPublicTheme
+                            ? 'bg-[linear-gradient(135deg,rgba(196,155,64,0.18),rgba(43,74,120,0.18))] text-[#172033] shadow-[0_12px_26px_rgba(18,27,42,0.08)] ring-1 ring-[rgba(196,155,64,0.18)]'
+                            : 'bg-[linear-gradient(135deg,rgba(201,169,97,0.22),rgba(23,151,167,0.26))] text-white shadow-[0_18px_32px_rgba(9,25,44,0.22)] ring-1 ring-[rgba(201,169,97,0.24)]'
+                        : isPublicTheme
+                            ? 'text-[#4f5f74] hover:bg-[rgba(255,255,255,0.74)] hover:text-[#172033]'
+                            : 'text-[rgba(237,242,247,0.76)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white'}
                 `}
             >
                 <HiHome className="h-5 w-5 transition-transform group-hover:scale-110" />
                 <span>Dashboard</span>
             </button>
 
-            <div className="my-3 h-px bg-gradient-to-r from-transparent via-purple-300 to-transparent"></div>
+            <div className={`my-2 h-px ${isPublicTheme ? "bg-[linear-gradient(90deg,transparent,rgba(23,32,51,0.12),transparent)]" : "bg-[linear-gradient(90deg,transparent,rgba(201,169,97,0.38),transparent)]"}`}></div>
 
             {/* Navigation Sections */}
-            {!accessLoaded ? (
-                <div className="flex items-center justify-center py-12">
-                    <div className="h-8 w-8 animate-spin rounded-full border-3 border-purple-200 border-t-purple-600 shadow-lg"></div>
-                </div>
-            ) : (
-                visibleSections.map((section) => (
-                    <div key={section.key} className="mb-0">
-                        <button
-                            onClick={() => handleMenuClick(section)}
-                            className={`
-                                group flex w-full cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300
-                                ${params.currentMenu === section.key 
-                                    ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50 scale-105' 
-                                    : 'text-slate-700 hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50 hover:text-purple-700 hover:shadow-md hover:scale-105'}
-                            `}
-                        >
-                            <span className="transition-transform group-hover:scale-110">{section.icon}</span>
-                            <span className="flex-1 text-left">{section.label}</span>
-                        </button>
-                        <div className="mt-1">
-                            {renderSubMenu(section)}
-                        </div>
+            {visibleSections.map((section) => (
+                <div key={section.key} className="mb-0">
+                    <button
+                        onClick={() => handleMenuClick(section)}
+                        className={`
+                            group flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold transition-all duration-300
+                            ${params.currentMenu === section.key 
+                                ? isPublicTheme
+                                    ? 'bg-[linear-gradient(135deg,rgba(196,155,64,0.18),rgba(43,74,120,0.18))] text-[#172033] shadow-[0_12px_26px_rgba(18,27,42,0.08)] ring-1 ring-[rgba(196,155,64,0.18)]'
+                                    : 'bg-[linear-gradient(135deg,rgba(201,169,97,0.22),rgba(23,151,167,0.26))] text-white shadow-[0_18px_32px_rgba(9,25,44,0.22)] ring-1 ring-[rgba(201,169,97,0.24)]'
+                                : isPublicTheme
+                                    ? 'text-[#4f5f74] hover:bg-[rgba(255,255,255,0.74)] hover:text-[#172033]'
+                                    : 'text-[rgba(237,242,247,0.76)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white'}
+                        `}
+                    >
+                        <span className="transition-transform group-hover:scale-110">{section.icon}</span>
+                        <span className="flex-1 text-left">{section.label}</span>
+                    </button>
+                    <div className="mt-1">
+                        {renderSubMenu(section)}
                     </div>
-                ))
-            )}
+                </div>
+            ))}
         </div>
     );
 }
 
 function canViewItem(item: MenuLeaf, resourceAccess: Record<string, boolean>) {
     if (!item.resourceKey) {
+        return true;
+    }
+    if (!(item.resourceKey in resourceAccess)) {
         return true;
     }
     return Boolean(resourceAccess[item.resourceKey]);
@@ -478,4 +542,8 @@ function normalizeResourceAccess(value: unknown) {
     return Object.fromEntries(
         Object.entries(resources).map(([key, allowed]) => [key, Boolean(allowed)]),
     );
+}
+
+function normalizePathToken(value: string) {
+    return value.trim().replace(/\s+/g, "-").toLowerCase();
 }

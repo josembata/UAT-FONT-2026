@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ImStatsBars } from "react-icons/im";
 import useOperationsWorkQueue, { type OperationsQueueItem } from "../../../hooks/transactions/useOperationsWorkQueue";
-import "../table.css";
+import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../shared/DataTable";
 
 const SEVERITY_STYLE: Record<string, { background: string; color: string }> = {
   CRITICAL: { background: "#fee2e2", color: "#991b1b" },
@@ -90,14 +90,12 @@ export default function OperationsWorkQueue() {
   };
 
   return (
-    <div className="table-container" style={{ display: "grid", gap: 18 }}>
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Exception and Operations Work Queue</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filteredItems.length} of {queue?.summary.totalItems || 0} Items</span></span>
-        </h2>
-        <div className="top-sub-container-right" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+    <div className="inv-table-wrap" style={{ display: "grid", gap: 18, padding: 16 }}>
+      <TableContainer
+        title="Exception and Operations Work Queue"
+        subtitle="Operational monitoring"
+        stats={<StatsPill><ImStatsBars style={{ width: 13, height: 13 }} /><span>{filteredItems.length} of {queue?.summary.totalItems || 0} items</span></StatsPill>}
+        actions={<div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <input className="input dbColor" type="date" value={asOfDate} onChange={(event) => setAsOfDate(event.target.value)} style={{ width: 150 }} />
           <input className="input dbColor" type="number" min="0" value={overdueApprovalDays} onChange={(event) => setOverdueApprovalDays(event.target.value)} style={{ width: 120 }} placeholder="Approval days" />
           <input className="input dbColor" type="number" min="0" value={postingDelayDays} onChange={(event) => setPostingDelayDays(event.target.value)} style={{ width: 120 }} placeholder="Posting days" />
@@ -105,8 +103,10 @@ export default function OperationsWorkQueue() {
           <button type="button" className="submit pbColor lColor1" style={{ width: "auto", padding: "10px 18px" }} onClick={() => void refreshQueue()}>
             Refresh Queue
           </button>
-        </div>
-      </div>
+        </div>}
+      >
+        <div />
+      </TableContainer>
 
       {error ? <div className="no-results" style={{ color: "#991b1b" }}>{error}</div> : null}
 
@@ -127,61 +127,23 @@ export default function OperationsWorkQueue() {
               <option value="HIGH">High</option>
               <option value="MEDIUM">Medium</option>
             </select>
-            <div className="table-search" style={{ flex: 1, minWidth: 220 }}>
-              <input type="text" placeholder="Search queue items..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
-            </div>
+            <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search queue items..." />
           </div>
-
-          <table className="table">
-            <thead>
-              <tr className="th-row">
-                <th className="round-top-left-corner">Category</th>
-                <th>Severity</th>
-                <th>Reference</th>
-                <th>Fund</th>
-                <th>Status</th>
-                <th>Age</th>
-                <th className="round-top-right-corner">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredItems.map((item) => {
-                const itemKey = buildItemKey(item);
-                const active = itemKey === buildItemKey(selectedItem);
-                const severityStyle = SEVERITY_STYLE[item.severity] || { background: "#e2e8f0", color: "#334155" };
-                return (
-                  <tr key={itemKey} className="td-row" style={active ? { backgroundColor: "#f8fafc" } : undefined} onClick={() => setSelectedKey(itemKey)}>
-                    <td>{labelForCategory(item.category)}</td>
-                    <td><span style={{ padding: "3px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: severityStyle.background, color: severityStyle.color }}>{item.severity}</span></td>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{item.reference || "-"}</div>
-                      <div style={{ fontSize: 12, color: "#64748b" }}>{item.title}</div>
-                    </td>
-                    <td>
-                      <div>{item.fundCode || "-"}</div>
-                      <div style={{ fontSize: 12, color: "#64748b" }}>{item.fundName || item.investorCode || item.subtitle || "-"}</div>
-                    </td>
-                    <td>{item.status}</td>
-                    <td>{item.ageDays} day(s)</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="submit lColor1 cancel-button"
-                        style={{ width: "auto", padding: "6px 12px", fontSize: 11 }}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          navigate(item.routePath);
-                        }}
-                      >
-                        Open
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {filteredItems.length === 0 ? <tr><td colSpan={7} className="no-results">{loading ? "Loading queue..." : "No operational exceptions matched the current filters."}</td></tr> : null}
-            </tbody>
-          </table>
+          <DataTable
+            data={filteredItems}
+            rowKey="reference"
+            loading={loading}
+            emptyMessage="No operational exceptions matched the current filters."
+            columns={[
+              { key: "category", label: "Category", sortable: true, render: (value) => labelForCategory(String(value || "")) },
+              { key: "severity", label: "Severity", sortable: true, render: (value) => <Badge variant={value === "CRITICAL" ? "danger" : value === "HIGH" ? "warning" : "info"}>{String(value)}</Badge> },
+              { key: "reference", label: "Reference", sortable: true, render: (value, row) => <div style={{ display: "grid", gap: 2 }}><strong>{String(value || "-")}</strong><span style={{ fontSize: 12, color: "#64748b" }}>{row.title}</span></div> },
+              { key: "fundCode", label: "Fund", sortable: true, render: (value, row) => <div style={{ display: "grid", gap: 2 }}><span>{String(value || "-")}</span><span style={{ fontSize: 12, color: "#64748b" }}>{row.fundName || row.investorCode || row.subtitle || "-"}</span></div> },
+              { key: "status", label: "Status", sortable: true },
+              { key: "ageDays", label: "Age", sortable: true, align: "right", render: (value) => `${value} day(s)` },
+              { key: "open", label: "Open", align: "center", render: (_, row) => <button type="button" className="inv-icon-btn inv-icon-btn-primary" title="Open" onClick={() => navigate(row.routePath)}>Go</button> },
+            ] as Column<OperationsQueueItem>[]}
+          />
         </div>
 
         <DetailPanel item={selectedItem} navigate={navigate} />

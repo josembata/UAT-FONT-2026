@@ -1,7 +1,4 @@
 import { useEffect, useState } from "react";
-import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import "../table.css";
 import { RiDeleteBin5Line } from "react-icons/ri";
 import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
@@ -9,6 +6,7 @@ import useRedemptionPayments from "../../../hooks/transactions/useRedemptionPaym
 import type { RedemptionPayment, CreateRedemptionPaymentDTO } from "../../../hooks/transactions/useRedemptionPayments";
 import useRedemptions from "../../../hooks/transactions/useRedemptions";
 import useTransactionOptions from "../../../hooks/transactions/useTransactionOptions";
+import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../shared/DataTable";
 
 function getPaymentStatus(row: RedemptionPayment): string {
   if (row.reversedAt) return "Reversed";
@@ -109,16 +107,7 @@ export default function RedemptionPaymentsForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof RedemptionPayment>("paymentDate");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
-
-  const SortIcon = ({ field }: { field: keyof RedemptionPayment }) =>
-    sortField !== field
-      ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />
-      : sortDirection === "asc"
-        ? <FaArrowUpLong style={{ marginLeft: 5 }} />
-        : <FaArrowDownLong style={{ marginLeft: 5 }} />;
 
   const filtered = params.rows.filter((row) => {
     const hay = [
@@ -132,17 +121,6 @@ function Data({ params }: DataProps) {
     return hay.includes(searchTerm.toLowerCase());
   });
 
-  const sorted = [...filtered].sort((a, b) => {
-    const av = String(a[sortField] ?? "");
-    const bv = String(b[sortField] ?? "");
-    return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
-  });
-
-  const toggleSort = (field: keyof RedemptionPayment) => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDirection("asc"); }
-  };
-
   const handleReverse = async (id: number) => {
     const reason = window.prompt("Enter reversal reason (optional):", "") ?? null;
     if (reason === null) {
@@ -151,85 +129,53 @@ function Data({ params }: DataProps) {
     await params.onReverse(id, reason.trim() || undefined);
   };
 
-  return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Redemption Payments</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{filtered.length} of {params.rows.length} Payments</span>
-          </span>
-        </h2>
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <div className="table-search">
-            <input type="text" placeholder="Search payments..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+  const columns: Column<RedemptionPayment>[] = [
+    { key: "paymentReference", label: "Payment Ref", sortable: true, render: (value) => <strong>{String(value || "-")}</strong> },
+    { key: "redemption", label: "Redemption Ref", sortable: true, render: (value) => (value as RedemptionPayment["redemption"])?.transactionReference || "-" },
+    { key: "investor", label: "Investor", render: (_, row) => row.redemption?.investorAccount?.investor?.displayName || "-" },
+    { key: "paymentDate", label: "Payment Date", sortable: true },
+    { key: "amountPaid", label: "Amount Paid", sortable: true, align: "right", render: (value, row) => formatAmount(Number(value || 0), row.redemption?.fund?.baseCurrency?.currencyCode) },
+    { key: "paymentMethod", label: "Payment Method", sortable: true, render: (value) => (value as RedemptionPayment["paymentMethod"])?.methodName || (value as RedemptionPayment["paymentMethod"])?.methodCode || "-" },
+    { key: "externalReference", label: "External Ref", sortable: true, render: (value) => value || "-" },
+    { key: "status", label: "Status", sortable: true, render: (_, row) => {
+      const status = getPaymentStatus(row);
+      return <Badge variant={status === "Posted" ? "success" : status === "Approved" ? "info" : status === "Cancelled" || status === "Reversed" ? "danger" : "warning"}>{status}</Badge>;
+    } },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      render: (_, row) => {
+        const editable = !row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt;
+        return (
+          <div style={{ display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
+            {!row.approvedAt && !row.postedAt && !row.cancelledAt && !row.reversedAt && <button type="button" className="inv-icon-btn inv-icon-btn-success" title="Approve" onClick={() => params.onApprove(row.id)}>A</button>}
+            {!!row.approvedAt && !row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt && <button type="button" className="inv-icon-btn inv-icon-btn-accent" title="Post" onClick={() => params.onPost(row.id)}>P</button>}
+            {!row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt && <button type="button" className="inv-icon-btn inv-icon-btn-danger" title="Cancel" onClick={() => params.onCancel(row.id)}>C</button>}
+            {!!row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt && <button type="button" className="inv-icon-btn inv-icon-btn-neutral" title="Reverse" onClick={() => void handleReverse(row.id)}>R</button>}
+            {!!row.postedAt && !row.cancelledAt && !row.reversedAt && !!row.reversalRequestedAt && !row.reversalApprovedAt && <button type="button" className="inv-icon-btn inv-icon-btn-primary" title="Reverse Approve" onClick={() => params.onReverseApprove(row.id)}>RA</button>}
+            {editable && <button type="button" className="inv-icon-btn inv-icon-btn-primary" title="Edit" onClick={() => params.onEdit(row)}><HiOutlinePencilSquare /></button>}
+            <button type="button" className="inv-icon-btn inv-icon-btn-danger" title="Delete" onClick={() => params.onDelete(row.id)}><RiDeleteBin5Line /></button>
           </div>
-        </div>
-      </div>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div className="inv-table-wrap">
+      <TableContainer
+        title="Redemption Payments"
+        subtitle="Settlement register for approved redemption cash movements and reversals."
+        stats={<StatsPill><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {params.rows.length} Payments</span></StatsPill>}
+        actions={<div className="top-sub-container-right">
+          <Button params={{ form: params.form, setForm: params.setForm }} />
+          <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search payments..." />
+        </div>}
+      >
       {params.error && <div className="error" style={{ margin: "8px 0" }}>{params.error}</div>}
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => toggleSort("paymentReference")}>Payment Ref <SortIcon field="paymentReference" /></th>
-            <th>Redemption Ref</th>
-            <th>Investor</th>
-            <th onClick={() => toggleSort("paymentDate")}>Payment Date <SortIcon field="paymentDate" /></th>
-            <th onClick={() => toggleSort("amountPaid")}>Amount Paid <SortIcon field="amountPaid" /></th>
-            <th>Payment Method</th>
-            <th>External Ref</th>
-            <th>Status</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row) => {
-            const status = getPaymentStatus(row);
-            const currency = row.redemption?.fund?.baseCurrency?.currencyCode;
-            const editable = !row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt;
-            return (
-              <tr key={row.id} className="td-row">
-                <td><strong>{row.paymentReference}</strong></td>
-                <td>{row.redemption?.transactionReference || "-"}</td>
-                <td>{row.redemption?.investorAccount?.investor?.displayName || "-"}</td>
-                <td>{row.paymentDate}</td>
-                <td>{formatAmount(row.amountPaid, currency)}</td>
-                <td>{row.paymentMethod?.methodName || row.paymentMethod?.methodCode || "-"}</td>
-                <td>{row.externalReference || "-"}</td>
-                <td><span style={{ padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600, background: status === "Posted" ? "#d4edda" : status === "Approved" ? "#cce5ff" : status === "Cancelled" || status === "Reversed" ? "#f8d7da" : status === "Reversal Pending" ? "#fde2b8" : "#fff3cd", color: status === "Posted" ? "#155724" : status === "Approved" ? "#004085" : status === "Cancelled" || status === "Reversed" ? "#721c24" : status === "Reversal Pending" ? "#8a4b08" : "#856404" }}>{status}</span></td>
-                <td>
-                  <div className="actions-column" style={{ gap: "6px" }}>
-                    {!row.approvedAt && !row.postedAt && !row.cancelledAt && !row.reversedAt && (
-                      <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onApprove(row.id)}>Approve</button>
-                    )}
-                    {!!row.approvedAt && !row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt && (
-                      <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onPost(row.id)}>Post</button>
-                    )}
-                    {!row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt && (
-                      <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onCancel(row.id)}>Cancel</button>
-                    )}
-                    {!!row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt && (
-                      <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => void handleReverse(row.id)}>Reverse</button>
-                    )}
-                    {!!row.postedAt && !row.cancelledAt && !row.reversedAt && !!row.reversalRequestedAt && !row.reversalApprovedAt && (
-                      <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onReverseApprove(row.id)}>Reverse Approve</button>
-                    )}
-                    {editable && (
-                      <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span>
-                    )}
-                    <span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-          {sorted.length === 0 && (
-            <tr><td colSpan={9} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>
-          )}
-        </tbody>
-      </table>
+      <DataTable data={filtered} columns={columns} rowKey="id" loading={params.loading} emptyMessage="No results found" />
+      </TableContainer>
     </div>
   );
 }
@@ -314,19 +260,23 @@ function Form({ params, onCreate, onUpdate, editingPayment, redemptions, options
   const selectedRedemption = redemptions.find((r) => String(r.id) === formData.redemptionId);
   const selectedCurrency = selectedRedemption?.fund?.baseCurrency?.currencyCode;
 
-  return (
-    <section style={params.form
-      ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" }
-      : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-    }>
-      <form className="form" onSubmit={(e) => e.preventDefault()} style={{ maxHeight: "90vh", overflowY: "auto" }}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>
-          {isEditing ? "Edit Payment" : "Record Redemption Payment"}
-        </h3>
-
-        <div className="formRow">
-          <label className="label">Redemption *</label>
-          <select className="select dbColor" name="redemptionId" value={formData.redemptionId} onChange={handleChange}>
+  return params.form ? (
+    <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={() => params.setForm(false)}>
+      <div className="inv-modal" style={{ maxWidth: 760 }} onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <h3 className="inv-modal-title">{isEditing ? "Edit Payment" : "Record Redemption Payment"}</h3>
+              <p className="inv-modal-subtitle">Capture settlement method, paid amount, bank account, and operational reference for a posted redemption.</p>
+            </div>
+          </div>
+          <button type="button" className="inv-modal-close" onClick={() => params.setForm(false)} aria-label="Close">x</button>
+        </div>
+        <form onSubmit={(e) => e.preventDefault()}>
+          <div className="inv-modal-body">
+        <div className="inv-field">
+          <label className="inv-label inv-label-req">Redemption</label>
+          <select className={`inv-select ${errors.redemptionId ? "inv-input-error" : ""}`} name="redemptionId" value={formData.redemptionId} onChange={handleChange}>
             <option value="">Select Redemption</option>
             {redemptions
               .filter((r) => r.postedAt && !r.cancelledAt && !r.reversedAt)
@@ -336,76 +286,78 @@ function Form({ params, onCreate, onUpdate, editingPayment, redemptions, options
                 </option>
               ))}
           </select>
+          {errors.redemptionId && <span className="error">{errors.redemptionId}</span>}
         </div>
-        {errors.redemptionId && <span className="error">{errors.redemptionId}</span>}
 
         {selectedRedemption?.netAmountPayable != null && (
-          <div className="formRow">
-            <label className="label">Net Payable</label>
-            <input className="input dbColor" readOnly value={formatAmount(selectedRedemption.netAmountPayable, selectedCurrency)} />
+          <div className="inv-field">
+            <label className="inv-label">Net Payable</label>
+            <input className="inv-input" readOnly value={formatAmount(selectedRedemption.netAmountPayable, selectedCurrency)} />
           </div>
         )}
 
-        <div className="formRow">
-          <label className="label">Payment Method *</label>
-          <select className="select dbColor" name="paymentMethodId" value={formData.paymentMethodId} onChange={handleChange}>
+        <div className="form-grid">
+        <div className="inv-field">
+          <label className="inv-label inv-label-req">Payment Method</label>
+          <select className={`inv-select ${errors.paymentMethodId ? "inv-input-error" : ""}`} name="paymentMethodId" value={formData.paymentMethodId} onChange={handleChange}>
             <option value="">Select Method</option>
             {options.paymentMethods.map((m) => (
               <option key={m.id} value={m.id}>{m.methodName || m.methodCode || `Method ${m.id}`}</option>
             ))}
           </select>
+          {errors.paymentMethodId && <span className="error">{errors.paymentMethodId}</span>}
         </div>
-        {errors.paymentMethodId && <span className="error">{errors.paymentMethodId}</span>}
 
-        <div className="formRow">
-          <label className="label">Payment Date *</label>
-          <input type="date" className="input dbColor" name="paymentDate" value={formData.paymentDate} onChange={handleChange} />
+        <div className="inv-field">
+          <label className="inv-label inv-label-req">Payment Date</label>
+          <input type="date" className={`inv-input ${errors.paymentDate ? "inv-input-error" : ""}`} name="paymentDate" value={formData.paymentDate} onChange={handleChange} />
+          {errors.paymentDate && <span className="error">{errors.paymentDate}</span>}
         </div>
-        {errors.paymentDate && <span className="error">{errors.paymentDate}</span>}
-
-        <div className="formRow">
-          <label className="label">Amount Paid {selectedCurrency ? `(${selectedCurrency})` : ""} *</label>
-          <input type="number" className="input dbColor" name="amountPaid" min="0" step="0.01" value={formData.amountPaid} onChange={handleChange} />
         </div>
-        {errors.amountPaid && <span className="error">{errors.amountPaid}</span>}
 
-        <div className="formRow">
-          <label className="label">Settlement Bank Account</label>
-          <select className="select dbColor" name="settlementBankAccountId" value={formData.settlementBankAccountId} onChange={handleChange}>
+        <div className="form-grid">
+        <div className="inv-field">
+          <label className="inv-label inv-label-req">Amount Paid {selectedCurrency ? `(${selectedCurrency})` : ""}</label>
+          <input type="number" className={`inv-input ${errors.amountPaid ? "inv-input-error" : ""}`} name="amountPaid" min="0" step="0.01" value={formData.amountPaid} onChange={handleChange} />
+          {errors.amountPaid && <span className="error">{errors.amountPaid}</span>}
+        </div>
+
+        <div className="inv-field">
+          <label className="inv-label">Settlement Bank Account</label>
+          <select className="inv-select" name="settlementBankAccountId" value={formData.settlementBankAccountId} onChange={handleChange}>
             <option value="">Select Bank Account</option>
             {options.investorBankAccounts.map((b) => (
               <option key={b.id} value={b.id}>{b.bankName || "Bank"} — {b.accountNumber || `Account ${b.id}`}</option>
             ))}
           </select>
         </div>
-
-        <div className="formRow">
-          <label className="label">External Reference</label>
-          <input className="input dbColor" name="externalReference" value={formData.externalReference} onChange={handleChange} />
         </div>
 
-        <div className="formRow">
-          <label className="label">Remarks</label>
-          <textarea className="input dbColor" name="remarks" value={formData.remarks} onChange={handleChange} rows={3} />
+        <div className="inv-field">
+          <label className="inv-label">External Reference</label>
+          <input className="inv-input" name="externalReference" value={formData.externalReference} onChange={handleChange} />
         </div>
 
-        {errors.submit && <span className="error">{errors.submit}</span>}
-
-        <div className="formRowSubmit">
-          <button className="submit pbColor lColor1" type="button" onClick={handleSubmit} disabled={isSubmitting}>
-            {isSubmitting ? "Saving..." : isEditing ? "Update Payment" : "Record Payment"}
-          </button>
-          <button className="submit lColor1 cancel-button" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+        <div className="inv-field">
+          <label className="inv-label">Remarks</label>
+          <textarea className="inv-textarea" name="remarks" value={formData.remarks} onChange={handleChange} rows={3} />
         </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
+
+        {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+          </div>
+          <div className="inv-modal-footer">
+            <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+            <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}>
+              <span className="inv-btn-submit-accent"></span>
+              {isSubmitting ? "Saving..." : isEditing ? "Update Payment" : "Record Payment"}
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
-  );
+  ) : null;
 }
 
 function Button({ params }: FormProps) {
   return <button type="button" onClick={() => params.setForm(!params.form)} className="submit-btn">Record Payment</button>;
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

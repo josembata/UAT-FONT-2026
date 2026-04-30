@@ -1,11 +1,10 @@
 import { useEffect, useState, useMemo } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
 import useInvestmentAssetClasses, {
   type InvestmentAssetClass,
   type SaveInvestmentAssetClassDTO,
 } from "../../../hooks/transactions/useInvestmentAssetClasses";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, StatsPill, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
@@ -66,11 +65,12 @@ function Data({ params }: { params: { rows: InvestmentAssetClass[]; loading: boo
     <div className="p-0">
       <TableContainer
         title="Investment Asset Classes"
+        subtitle="Reference Data"
         stats={
-          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
-            <ImStatsBars className="h-4 w-4" />
+          <StatsPill>
+            <ImStatsBars className="h-4 w-4 text-[var(--color-gold-500)]" />
             <span className="text-sm font-semibold">{filtered.length} of {params.rows.length} Asset Classes</span>
-          </div>
+          </StatsPill>
         }
         actions={
           <>
@@ -83,6 +83,7 @@ function Data({ params }: { params: { rows: InvestmentAssetClass[]; loading: boo
           data={paginatedData}
           columns={columns}
           rowKey="id"
+          serialNumberStart={(currentPage - 1) * pageSize + 1}
           loading={params.loading}
           onEdit={params.onEdit}
           onDelete={(row) => params.onDelete(row.id)}
@@ -158,8 +159,87 @@ function Form({ params, onCreate, onUpdate, editingItem }: FormProps & { onCreat
     }
   };
 
-  return <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}><form className="form" onSubmit={(e) => e.preventDefault()}><h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingItem ? "Edit Asset Class" : "Add Asset Class"}</h3><div className="formRow"><label className="label">Code *</label><input className="input dbColor" name="assetClassCode" value={formData.assetClassCode} onChange={handleChange} /></div>{errors.assetClassCode && <span className="error">{errors.assetClassCode}</span>}<div className="formRow"><label className="label">Name *</label><input className="input dbColor" name="assetClassName" value={formData.assetClassName} onChange={handleChange} /></div>{errors.assetClassName && <span className="error">{errors.assetClassName}</span>}<div className="formRow"><label className="label">Sort Order</label><input className="input dbColor" type="number" min="0" name="sortOrder" value={formData.sortOrder} onChange={handleChange} /></div>{errors.sortOrder && <span className="error">{errors.sortOrder}</span>}<div className="formRow"><label className="label">Description</label><textarea className="input dbColor" name="description" rows={3} value={formData.description} onChange={handleChange} /></div><div className="formRow"><label className="label">Active</label><input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} className="checkbox" /></div>{errors.submit && <span className="error">{errors.submit}</span>}<div className="formRowSubmit"><button className="submit pbColor lColor1" type="button" onClick={() => void handleSubmit()} disabled={isSubmitting}>{isSubmitting ? "Saving..." : editingItem ? "Update Asset Class" : "Save Asset Class"}</button><button className="submit lColor1 cancel-button" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button></div></form><div onClick={() => params.setForm(false)}><Overlay /></div></section>;
-}
+  if (!params.form) return null;
 
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };
+  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
+      {children}
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
+  return (
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 12h18" />
+                <path d="M12 3v18" />
+              </svg>
+            </div>
+            <div>
+              <div className="inv-modal-title">{editingItem ? "Edit Asset Class" : "New Asset Class"}</div>
+              <div className="inv-modal-subtitle">{editingItem ? `Updating ${editingItem.assetClassCode}` : "Define a portfolio asset classification"}</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={() => params.setForm(false)}>×</button>
+        </div>
+
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Asset Class Details</span>
+              <div className="inv-form-section-line" />
+            </div>
+            <div className="inv-form-grid">
+              <F label="Code" req error={errors.assetClassCode}>
+                <input className={`inv-input${errors.assetClassCode ? " inv-input-error" : ""}`} name="assetClassCode" value={formData.assetClassCode} onChange={handleChange} />
+              </F>
+              <F label="Name" req error={errors.assetClassName}>
+                <input className={`inv-input${errors.assetClassName ? " inv-input-error" : ""}`} name="assetClassName" value={formData.assetClassName} onChange={handleChange} />
+              </F>
+              <F label="Sort Order" error={errors.sortOrder}>
+                <input className={`inv-input${errors.sortOrder ? " inv-input-error" : ""}`} type="number" min="0" name="sortOrder" value={formData.sortOrder} onChange={handleChange} />
+              </F>
+              <div className="inv-form-col-span-2">
+                <F label="Description">
+                  <textarea className="inv-textarea" name="description" rows={3} value={formData.description} onChange={handleChange} />
+                </F>
+              </div>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Record Status</span>
+              <div className="inv-form-section-line" />
+            </div>
+            <div className="inv-form-grid">
+              <div className="inv-form-col-span-2">
+                <div className="inv-checkbox-group" style={{ padding: "10px 14px", background: "var(--inv-ink-50)", borderRadius: "var(--inv-r-sm)", border: "1px solid var(--inv-border)" }}>
+                  <label className="inv-checkbox-label">
+                    <input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} />
+                    Active asset class
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button className="inv-btn-submit" type="button" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">✓</span>
+            {isSubmitting ? "Saving..." : editingItem ? "Update Asset Class" : "Save Asset Class"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

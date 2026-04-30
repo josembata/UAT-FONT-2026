@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { FaArrowDownLong, FaArrowUpLong, FaPenToSquare, FaPlus } from "react-icons/fa6";
 import { ImStatsBars } from "react-icons/im";
-import Overlay from "../overlay";
+import { RiDeleteBin5Line } from "react-icons/ri";
 import useFunds, { type Fund } from "../../../hooks/funds/useFunds";
 import useInvestmentAssetClasses from "../../../hooks/transactions/useInvestmentAssetClasses";
 import useInvestmentInstruments from "../../../hooks/transactions/useInvestmentInstruments";
@@ -416,62 +414,85 @@ function RuleModal({
     }
   };
 
-  return (
-    <section style={modalSectionStyle}>
-      <form className="form" onSubmit={(event) => event.preventDefault()} style={{ width: "760px", maxWidth: "calc(100vw - 32px)" }}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingRule ? "Edit Compliance Rule" : "New Compliance Rule"}</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "14px" }}>
-          <Field label="Rule Type" error={errors.ruleType}>
-            <select className="select dbColor" name="ruleType" value={formState.ruleType} onChange={handleChange}>
-            {ruleTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </Field>
-          <Field label="Rule Name" error={errors.ruleName}><input className="input dbColor" name="ruleName" value={formState.ruleName} onChange={handleChange} /></Field>
-        {formState.ruleType === "ASSET_ALLOCATION_MAX" && (
-          <Field label="Asset Class Scope" error={errors.scopeCode}>
-            <select className="select dbColor" name="scopeCode" value={formState.scopeCode} onChange={handleChange}>
-              <option value="">Select asset class</option>
-              {assetClasses.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-            </select>
-          </Field>
-        )}
-        {formState.ruleType === "ISSUER_CONCENTRATION" && (
-          <Field label="Issuer Scope">
-            <select className="select dbColor" name="scopeLabel" value={formState.scopeLabel} onChange={handleChange}>
-              <option value="">All issuers</option>
-              {issuers.map((issuer) => <option key={issuer} value={issuer}>{issuer}</option>)}
-            </select>
-          </Field>
-        )}
-        {formState.ruleType !== "ASSET_ALLOCATION_MAX" && formState.ruleType !== "ISSUER_CONCENTRATION" && <div />}
-        <Field label="Limit Percent" error={errors.limitPercent}><input className="input dbColor" name="limitPercent" type="number" min="0" max="100" step="0.01" value={formState.limitPercent} onChange={handleChange} /></Field>
-        {formState.ruleType === "LIQUIDITY_MINIMUM" ? (
-          <Field label="Liquidity Days" error={errors.liquidityDays}><input className="input dbColor" name="liquidityDays" type="number" min="0" step="1" value={formState.liquidityDays} onChange={handleChange} /></Field>
-        ) : <div />}
-        <Field label="Notes"><textarea className="input dbColor" name="notes" rows={4} value={formState.notes} onChange={handleChange} /></Field>
-        <div style={{ display: "grid", gap: "10px", alignContent: "start" }}>
-          <label style={checkboxStyle}><input type="checkbox" name="hardStop" checked={formState.hardStop} onChange={handleChange} />Enforce as hard stop</label>
-          <label style={checkboxStyle}><input type="checkbox" name="active" checked={formState.active} onChange={handleChange} />Rule active</label>
-          {fund && <div style={{ fontSize: "12px", color: "#64748b" }}>Target fund: <strong>{fund.fundCode}</strong> {fund.fundName}</div>}
-        </div>
-        </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "18px" }}>
-          <button type="button" className="submit lColor1 cancel-button" onClick={onClose}>Cancel</button>
-          <button type="button" className="submit pbColor lColor1" onClick={() => void handleSubmit()} disabled={submitting || !fund}>{submitting ? "Saving..." : "Save Rule"}</button>
-        </div>
-      </form>
-      <div onClick={onClose}><Overlay /></div>
-    </section>
-  );
-}
-
-function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
-  return (
-    <label style={{ display: "grid", gap: "6px" }}>
-      <span style={labelStyle}>{label}</span>
+  const F = ({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className="inv-label">{label}</label>
       {children}
-      {error && <span style={{ color: "#b91c1c", fontSize: "12px" }}>{error}</span>}
-    </label>
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
+  return (
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2v20" />
+                <path d="M2 12h20" />
+              </svg>
+            </div>
+            <div>
+              <div className="inv-modal-title">{editingRule ? "Edit Compliance Rule" : "New Compliance Rule"}</div>
+              <div className="inv-modal-subtitle">{fund ? `${fund.fundCode} · ${fund.fundName}` : "Configure fund compliance thresholds"}</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={onClose}>×</button>
+        </div>
+
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Rule Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <F label="Rule Type" error={errors.ruleType}>
+                <select className="inv-select" name="ruleType" value={formState.ruleType} onChange={handleChange}>
+                  {ruleTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </F>
+              <F label="Rule Name" error={errors.ruleName}><input className="inv-input" name="ruleName" value={formState.ruleName} onChange={handleChange} /></F>
+              {formState.ruleType === "ASSET_ALLOCATION_MAX" && (
+                <F label="Asset Class Scope" error={errors.scopeCode}>
+                  <select className="inv-select" name="scopeCode" value={formState.scopeCode} onChange={handleChange}>
+                    <option value="">Select asset class...</option>
+                    {assetClasses.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+                  </select>
+                </F>
+              )}
+              {formState.ruleType === "ISSUER_CONCENTRATION" && (
+                <F label="Issuer Scope">
+                  <select className="inv-select" name="scopeLabel" value={formState.scopeLabel} onChange={handleChange}>
+                    <option value="">All issuers</option>
+                    {issuers.map((issuer) => <option key={issuer} value={issuer}>{issuer}</option>)}
+                  </select>
+                </F>
+              )}
+              {formState.ruleType !== "ASSET_ALLOCATION_MAX" && formState.ruleType !== "ISSUER_CONCENTRATION" && <div />}
+              <F label="Limit Percent" error={errors.limitPercent}><input className="inv-input" name="limitPercent" type="number" min="0" max="100" step="0.01" value={formState.limitPercent} onChange={handleChange} /></F>
+              {formState.ruleType === "LIQUIDITY_MINIMUM" ? (
+                <F label="Liquidity Days" error={errors.liquidityDays}><input className="inv-input" name="liquidityDays" type="number" min="0" step="1" value={formState.liquidityDays} onChange={handleChange} /></F>
+              ) : <div />}
+              <div className="inv-form-col-span-2">
+                <F label="Notes"><textarea className="inv-textarea" name="notes" rows={4} value={formState.notes} onChange={handleChange} /></F>
+              </div>
+            </div>
+            <div className="inv-checkbox-group" style={{ padding: "10px 14px", background: "var(--inv-ink-50)", borderRadius: "var(--inv-r-sm)", border: "1px solid var(--inv-border)", marginTop: 12 }}>
+              <label className="inv-checkbox-label"><input type="checkbox" name="hardStop" checked={formState.hardStop} onChange={handleChange} />Enforce as hard stop</label>
+              <label className="inv-checkbox-label" style={{ marginLeft: 24 }}><input type="checkbox" name="active" checked={formState.active} onChange={handleChange} />Rule active</label>
+            </div>
+            {fund && <div className="inv-auto-badge" style={{ marginTop: 14 }}><div className="inv-auto-badge-dot" />Target fund: <strong>{fund.fundCode}</strong>&nbsp;{fund.fundName}</div>}
+          </div>
+        </div>
+
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={onClose}>Cancel</button>
+          <button className="inv-btn-submit" type="button" onClick={() => void handleSubmit()} disabled={submitting || !fund}>
+            <span className="inv-btn-submit-accent">✓</span>
+            {submitting ? "Saving..." : "Save Rule"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -512,10 +533,10 @@ function formatRuleType(value: FundComplianceRuleType) {
 }
 
 const panelStyle: CSSProperties = {
-  border: "1px solid #dbe4f0",
-  borderRadius: "16px",
+  border: "1px solid rgba(10,50,79,0.08)",
+  borderRadius: "20px",
   padding: "14px 16px",
-  background: "linear-gradient(180deg, #ffffff, #f8fafc)",
+  background: "rgba(255,255,255,0.94)",
 };
 
 const labelStyle: CSSProperties = {
@@ -560,25 +581,4 @@ const evaluationToneStyle: Record<"neutral" | "success" | "warning", CSSProperti
     borderRadius: "10px",
     padding: "10px 12px",
   },
-};
-
-const checkboxStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "8px",
-  fontSize: "13px",
-  color: "#334155",
-};
-
-const modalSectionStyle: CSSProperties = {
-  position: "fixed",
-  top: 0,
-  left: 0,
-  width: "100vw",
-  height: "100vh",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  backgroundColor: "rgba(0,0,0,0.5)",
-  zIndex: 2,
 };

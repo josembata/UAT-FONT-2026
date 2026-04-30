@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import { FaPenToSquare, FaPlus } from "react-icons/fa6";
+import { FaPlus } from "react-icons/fa6";
 import { FaEye } from "react-icons/fa";
-import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
-import "../table.css";
 import useFunds from "../../../hooks/funds/useFunds";
 import useInvestmentInstruments, { type InvestmentInstrument } from "../../../hooks/transactions/useInvestmentInstruments";
 import useFundPortfolioPositions, {
@@ -13,6 +9,7 @@ import useFundPortfolioPositions, {
   type FundPortfolioPositionType,
   type SaveFundPortfolioPositionDTO,
 } from "../../../hooks/transactions/useFundPortfolioPositions";
+import { DataTable, Badge, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -141,8 +138,6 @@ function PortfolioTable({
     onView: (id: number) => Promise<void>;
   };
 }) {
-  const [sortField, setSortField] = useState<keyof FundPortfolioPosition | "marketValue">("valuationDate");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
 
   const filteredRows = useMemo(() => {
@@ -156,18 +151,6 @@ function PortfolioTable({
     });
   }, [params.rows, params.filterFundId, params.filterDate, searchTerm]);
 
-  const sortedRows = useMemo(() => {
-    return [...filteredRows].sort((left, right) => {
-      const leftValue = sortField === "marketValue" ? Number(left.marketValue ?? Number(left.quantity) * Number(left.price)) : left[sortField];
-      const rightValue = sortField === "marketValue" ? Number(right.marketValue ?? Number(right.quantity) * Number(right.price)) : right[sortField];
-      if (typeof leftValue === "number" && typeof rightValue === "number") {
-        return sortDirection === "asc" ? leftValue - rightValue : rightValue - leftValue;
-      }
-      return sortDirection === "asc"
-        ? String(leftValue ?? "").localeCompare(String(rightValue ?? ""))
-        : String(rightValue ?? "").localeCompare(String(leftValue ?? ""));
-    });
-  }, [filteredRows, sortField, sortDirection]);
 
   const totalAssets = filteredRows.filter((row) => row.positionType === "ASSET").reduce((sum, row) => sum + getMarketValue(row), 0);
   const totalLiabilities = filteredRows.filter((row) => row.positionType === "LIABILITY").reduce((sum, row) => sum + getMarketValue(row), 0);
@@ -193,31 +176,110 @@ function PortfolioTable({
     return formatCurrency(value, 2, currencyCode);
   };
 
-  const SortIcon = ({ field }: { field: keyof FundPortfolioPosition | "marketValue" }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
-
   const runRefresh = async () => {
     await params.onRefresh(params.filterFundId, params.filterDate);
   };
 
+  const portfolioColumns: Column<FundPortfolioPosition>[] = [
+    {
+      key: "valuationDate",
+      label: "Valuation Date",
+      sortable: true,
+      width: "120px",
+      render: (v) => <span style={{ fontFamily: "monospace", fontSize: 13 }}>{v}</span>,
+    },
+    {
+      key: "fund",
+      label: "Fund",
+      sortable: true,
+      render: (v: any) => v?.fundName || v?.fundCode || `Fund ${v?.id}`,
+    },
+    {
+      key: "positionType",
+      label: "Type",
+      sortable: true,
+      width: "100px",
+      render: (v) => {
+        const variant = v === "ASSET" ? "success" : "danger";
+        return <Badge variant={variant}>{v}</Badge>;
+      },
+    },
+    {
+      key: "positionName",
+      label: "Position",
+      sortable: true,
+      render: (v, row) => (
+        <div>
+          <div style={{ fontWeight: 500, color: "var(--inv-ink-900)" }}>{v}</div>
+          {row.instrument?.instrumentCode && (
+            <div style={{ fontSize: 11, color: "var(--inv-ink-400)", marginTop: 2 }}>
+              {row.instrument.instrumentCode} | {row.instrument.assetClass || "Manual"}
+            </div>
+          )}
+          {!row.instrument?.instrumentCode && isTradeCashPosition(v) && (
+            <div style={{ fontSize: 11, color: "var(--inv-ink-400)", marginTop: 2 }}>
+              {describePortfolioCash(v).badge} | {describePortfolioCash(v).subtitle}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "quantity",
+      label: "Quantity",
+      sortable: true,
+      render: (v) => <span style={{ fontFamily: "monospace", textAlign: "right", display: "block" }}>{formatNumber(v, 4)}</span>,
+    },
+    {
+      key: "price",
+      label: "Price",
+      sortable: true,
+      render: (v, row) => {
+        const currencyCode = row.fund?.baseCurrency?.currencyCode || "USD";
+        return <span style={{ fontFamily: "monospace", textAlign: "right", display: "block" }}>{formatCurrency(v, 4, currencyCode)}</span>;
+      },
+    },
+    {
+      key: "marketValue",
+      label: "Market Value",
+      sortable: true,
+      render: (_v, row) => {
+        const currencyCode = row.fund?.baseCurrency?.currencyCode || "USD";
+        const marketValue = getMarketValue(row);
+        return <strong style={{ fontFamily: "monospace", textAlign: "right", display: "block" }}>{formatCurrency(marketValue, 2, currencyCode)}</strong>;
+      },
+    },
+    {
+      key: "notes",
+      label: "Notes",
+      render: (_v, row) => row.notes || "-",
+    },
+  ];
+
   return (
     <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Fund Portfolio</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{filteredRows.length} of {params.rows.length} Positions</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right" style={{ gap: "10px", flexWrap: "wrap" }}>
-          <button type="button" onClick={params.setForm} className="submit-btn"><FaPlus style={{ marginRight: "8px" }} />New Position</button>
-          <button className="submit-btn" onClick={() => void runRefresh()} style={{ backgroundColor: "#64748b" }} disabled={params.loading}>{params.loading ? "Refreshing..." : "Refresh"}</button>
-          <div className="table-search"><input type="text" placeholder="Search positions..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} /></div>
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Fund Portfolio</div>
+          <div className="inv-toolbar-sub">Position management and valuation tracking</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{filteredRows.length} / {params.rows.length}</span>
+          </div>
+          <div className="inv-search-wrap">
+            <input
+              className="inv-search"
+              placeholder="Search positions…"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+          </div>
+          <button className="inv-btn-create" onClick={params.setForm}>
+            <span className="inv-btn-create-icon">+</span>
+            New Position
+          </button>
         </div>
       </div>
 
@@ -250,47 +312,16 @@ function PortfolioTable({
           <button type="button" className="submit pbColor lColor1" onClick={() => void runRefresh()} disabled={params.loading}>Apply Filters</button>
         </div>
       </div>
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => toggleSort("valuationDate", sortField, sortDirection, setSortField, setSortDirection)}>Valuation Date <SortIcon field="valuationDate" /></th>
-            <th onClick={() => toggleSort("fund", sortField, sortDirection, setSortField, setSortDirection)}>Fund <SortIcon field="fund" /></th>
-            <th onClick={() => toggleSort("positionType", sortField, sortDirection, setSortField, setSortDirection)}>Type <SortIcon field="positionType" /></th>
-            <th onClick={() => toggleSort("positionName", sortField, sortDirection, setSortField, setSortDirection)}>Position <SortIcon field="positionName" /></th>
-            <th style={{ textAlign: "right" }} onClick={() => toggleSort("quantity", sortField, sortDirection, setSortField, setSortDirection)}>Quantity <SortIcon field="quantity" /></th>
-            <th style={{ textAlign: "right" }} onClick={() => toggleSort("price", sortField, sortDirection, setSortField, setSortDirection)}>Price <SortIcon field="price" /></th>
-            <th style={{ textAlign: "right" }} onClick={() => toggleSort("marketValue", sortField, sortDirection, setSortField, setSortDirection)}>Market Value <SortIcon field="marketValue" /></th>
-            <th>Notes</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedRows.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td>{row.valuationDate}</td>
-              <td>{row.fund?.fundName || row.fund?.fundCode || `Fund ${row.fund?.id}`}</td>
-              <td><span className={row.positionType === "ASSET" ? "is-active" : "is-deactive"}>{row.positionType}</span></td>
-              <td>
-                <div>{row.positionName}</div>
-                {row.instrument?.instrumentCode && <div style={{ fontSize: "12px", color: "#64748b" }}>{row.instrument.instrumentCode} | {row.instrument.assetClass || "Manual"}</div>}
-                {!row.instrument?.instrumentCode && isTradeCashPosition(row.positionName) && <div style={{ fontSize: "12px", color: "#64748b" }}>{describePortfolioCash(row.positionName).badge} | {describePortfolioCash(row.positionName).subtitle}</div>}
-              </td>
-              <td style={{ textAlign: "right" }}>{formatNumber(row.quantity, 4)}</td>
-              <td style={{ textAlign: "right" }}>{formatCurrency(row.price, 4, row.fund?.baseCurrency?.currencyCode || "USD")}</td>
-              <td style={{ textAlign: "right" }}><strong>{formatCurrency(getMarketValue(row), 2, row.fund?.baseCurrency?.currencyCode || "USD")}</strong></td>
-              <td>{row.notes || "-"}</td>
-              <td>
-                <div className="actions-column">
-                  <span className="action-button" title="View" onClick={() => void params.onView(row.id)} style={{ cursor: "pointer", color: "#0ea5e9" }}><FaEye /></span>
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer", color: "#2563eb" }}><FaPenToSquare /></span>
-                  <span className="action-button" title="Delete" onClick={() => void params.onDelete(row.id)} style={{ cursor: "pointer", color: "#ef4444" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedRows.length === 0 && <tr><td colSpan={9} className="no-results">{params.loading ? "Loading..." : "No portfolio positions found"}</td></tr>}
-        </tbody>
-      </table>
+      <DataTable
+        data={filteredRows}
+        columns={portfolioColumns}
+        rowKey="id"
+        loading={params.loading}
+        onView={(row) => void params.onView(row.id)}
+        onEdit={params.onEdit}
+        onDelete={(row) => void params.onDelete(row.id)}
+        emptyMessage="No portfolio positions found"
+      />
     </div>
   );
 }
@@ -298,17 +329,21 @@ function PortfolioTable({
 function PositionDetailModal({ position, onClose }: { position: FundPortfolioPosition; onClose: () => void }) {
   const currencyCode = position.fund?.baseCurrency?.currencyCode || "USD";
   return (
-    <section style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.5)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-      <div style={{ backgroundColor: "white", borderRadius: "12px", width: "min(760px, 95vw)", maxHeight: "90vh", overflowY: "auto", padding: "24px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-          <div>
-            <h3 style={{ margin: 0, color: "#0f172a" }}>Portfolio Position Details</h3>
-            <p style={{ margin: "6px 0 0", color: "#64748b" }}>{position.fund?.fundName || position.fund?.fundCode || "-"} | {position.valuationDate}</p>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon"><FaEye /></div>
+            <div>
+              <div className="inv-modal-title">Portfolio Position Details</div>
+              <div className="inv-modal-subtitle">{position.fund?.fundName || position.fund?.fundCode || "-"} | {position.valuationDate}</div>
+            </div>
           </div>
-          <button type="button" className="submit lColor1 cancel-button" onClick={onClose}>Close</button>
+          <button className="inv-modal-close" type="button" onClick={onClose}>×</button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
+        <div className="inv-modal-body">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
           <DetailCard label="Position Type" value={position.positionType} />
           <DetailCard label="Position Name" value={position.positionName} />
           <DetailCard label="Cash Category" value={isTradeCashPosition(position.positionName) ? describePortfolioCash(position.positionName).badge : "Standard Position"} />
@@ -322,8 +357,12 @@ function PositionDetailModal({ position, onClose }: { position: FundPortfolioPos
           <DetailCard label="Created At" value={formatDateTime(position.createdAt)} />
           <DetailCard label="Notes" value={position.notes?.trim() ? position.notes : "-"} />
         </div>
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={onClose}>Close</button>
+        </div>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -432,61 +471,62 @@ function PortfolioForm({
     }
   };
 
+  if (!params.form) return null;
+
+  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
+      {children}
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
   return (
-    <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1 } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}>
-      <form className="form" onSubmit={(event) => event.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingPosition ? "Edit Portfolio Position" : "New Portfolio Position"}</h3>
-
-        <div className="formRow"><label className="label">Fund *</label><select className="select dbColor" name="fundId" value={formData.fundId} onChange={handleChange}><option value="">Select Fund</option>{funds.map((fund) => <option key={fund.id} value={fund.id}>{fund.fundName || fund.fundCode}</option>)}</select></div>
-        {errors.fundId && <span className="error">{errors.fundId}</span>}
-
-        <div className="formRow"><label className="label">Position Type *</label><select className="select dbColor" name="positionType" value={formData.positionType} onChange={handleChange}><option value="ASSET">ASSET</option><option value="LIABILITY">LIABILITY</option></select></div>
-
-        {formData.positionType === "ASSET" && (
-          <>
-            <div className="formRow"><label className="label">Instrument Master</label><select className="select dbColor" name="instrumentId" value={formData.instrumentId} onChange={handleChange}><option value="">Select Instrument (optional for legacy/manual rows)</option>{instruments.filter((instrument) => instrument.isActive).map((instrument) => <option key={instrument.id} value={instrument.id}>{instrument.instrumentCode} | {instrument.instrumentName} | {instrument.assetClass}</option>)}</select></div>
-            <div style={{ width: "100%", display: "flex", color: "#64748b", fontSize: "12px", marginTop: "-4px", marginBottom: "8px" }}>
-              Selecting an instrument auto-fills the position name from the master record.
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) closeForm(); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon"><FaPlus /></div>
+            <div>
+              <div className="inv-modal-title">{editingPosition ? "Edit Portfolio Position" : "New Portfolio Position"}</div>
+              <div className="inv-modal-subtitle">{editingPosition ? `Updating ${editingPosition.positionName}` : "Capture a priced position for fund valuation and control"}</div>
             </div>
-          </>
-        )}
-
-        <div className="formRow"><label className="label">Position Name *</label><input className="input dbColor" name="positionName" value={formData.positionName} onChange={handleChange} /></div>
-        {errors.positionName && <span className="error">{errors.positionName}</span>}
-
-        <div className="formRow"><label className="label">Valuation Date *</label><input type="date" className="input dbColor" name="valuationDate" value={formData.valuationDate} onChange={handleChange} /></div>
-        {errors.valuationDate && <span className="error">{errors.valuationDate}</span>}
-
-        <div className="formRow"><label className="label">Quantity *</label><input type="number" min="0" step="0.0001" className="input dbColor" name="quantity" value={formData.quantity} onChange={handleChange} /></div>
-        {errors.quantity && <span className="error">{errors.quantity}</span>}
-
-        <div className="formRow"><label className="label">Price *</label><input type="number" min="0" step="0.0001" className="input dbColor" name="price" value={formData.price} onChange={handleChange} /></div>
-        {errors.price && <span className="error">{errors.price}</span>}
-
-        <div className="formRow"><label className="label">Notes</label><textarea className="input dbColor" rows={3} name="notes" value={formData.notes} onChange={handleChange} /></div>
-
-        {errors.submit && <span className="error">{errors.submit}</span>}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={() => void handleSubmit()} disabled={isSubmitting}>{isSubmitting ? "Saving..." : editingPosition ? "Update Position" : "Save Position"}</button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={closeForm} disabled={isSubmitting}>Cancel</button>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={closeForm}>×</button>
         </div>
-      </form>
-      <div onClick={closeForm}><Overlay /></div>
-    </section>
+
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Position Details</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <F label="Fund" req error={errors.fundId}><select className={`inv-select${errors.fundId ? " inv-input-error" : ""}`} name="fundId" value={formData.fundId} onChange={handleChange}><option value="">Select fund...</option>{funds.map((fund) => <option key={fund.id} value={fund.id}>{fund.fundName || fund.fundCode}</option>)}</select></F>
+              <F label="Position Type" req><select className="inv-select" name="positionType" value={formData.positionType} onChange={handleChange}><option value="ASSET">ASSET</option><option value="LIABILITY">LIABILITY</option></select></F>
+              {formData.positionType === "ASSET" && <div className="inv-form-col-span-2"><F label="Instrument Master"><select className="inv-select" name="instrumentId" value={formData.instrumentId} onChange={handleChange}><option value="">Select instrument (optional for legacy/manual rows)</option>{instruments.filter((instrument) => instrument.isActive).map((instrument) => <option key={instrument.id} value={instrument.id}>{instrument.instrumentCode} | {instrument.instrumentName} | {instrument.assetClass}</option>)}</select></F></div>}
+              <div className="inv-form-col-span-2"><F label="Position Name" req error={errors.positionName}><input className={`inv-input${errors.positionName ? " inv-input-error" : ""}`} name="positionName" value={formData.positionName} onChange={handleChange} /></F></div>
+              <F label="Valuation Date" req error={errors.valuationDate}><input type="date" className={`inv-input${errors.valuationDate ? " inv-input-error" : ""}`} name="valuationDate" value={formData.valuationDate} onChange={handleChange} /></F>
+              <F label="Quantity" req error={errors.quantity}><input type="number" min="0" step="0.0001" className={`inv-input${errors.quantity ? " inv-input-error" : ""}`} name="quantity" value={formData.quantity} onChange={handleChange} /></F>
+              <F label="Price" req error={errors.price}><input type="number" min="0" step="0.0001" className={`inv-input${errors.price ? " inv-input-error" : ""}`} name="price" value={formData.price} onChange={handleChange} /></F>
+              <div className="inv-form-col-span-2"><F label="Notes"><textarea className="inv-textarea" rows={3} name="notes" value={formData.notes} onChange={handleChange} /></F></div>
+            </div>
+          </div>
+
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={closeForm} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">✓</span>
+            {isSubmitting ? "Saving..." : editingPosition ? "Update Position" : "Save Position"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
 function SummaryCard({ label, value, color }: { label: string; value: string; color: string }) {
   return <div style={{ backgroundColor: "#f8fafc", padding: "15px", borderRadius: "8px", border: "1px solid #e2e8f0" }}><div style={{ fontSize: "12px", color: "#64748b", marginBottom: "5px" }}>{label}</div><div style={{ fontSize: "20px", fontWeight: "bold", color }}>{value}</div></div>;
-}
-
-function toggleSort(field: keyof FundPortfolioPosition | "marketValue", currentField: keyof FundPortfolioPosition | "marketValue", currentDirection: "asc" | "desc", setField: (field: keyof FundPortfolioPosition | "marketValue") => void, setDirection: (direction: "asc" | "desc") => void) {
-  if (currentField === field) setDirection(currentDirection === "asc" ? "desc" : "asc");
-  else {
-    setField(field);
-    setDirection("asc");
-  }
 }
 
 function getMarketValue(position: FundPortfolioPosition) {
@@ -538,6 +578,3 @@ function describePortfolioCash(positionName?: string | null) {
 function normalizePositionName(positionName?: string | null) {
   return (positionName || "").trim().toUpperCase();
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

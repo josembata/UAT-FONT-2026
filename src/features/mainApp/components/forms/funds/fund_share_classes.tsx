@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
 import useFunds from "../../../hooks/funds/useFunds";
 import useCurrencies from "../../../hooks/master_setup/useCurrencies";
 import useFundShareClasses, { type FundShareClass, type SaveFundShareClassDTO } from "../../../hooks/funds/useFundShareClasses";
@@ -339,25 +337,25 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ minWidth: 110, padding: "10px 14px", borderRadius: 14, background: "linear-gradient(135deg, #f3f7ff 0%, #eef6ef 100%)", border: "1px solid #d7e2ea" }}>
-      <div style={{ fontSize: 12, color: "#637083", textTransform: "uppercase", letterSpacing: 0.8 }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 700, color: "#16213a" }}>{value}</div>
+    <div style={{ minWidth: 110, padding: "10px 14px", borderRadius: 16, background: "rgba(255,255,255,0.92)", border: "1px solid rgba(10,50,79,0.08)" }}>
+      <div style={{ fontSize: 11, color: "#637083", textTransform: "uppercase", letterSpacing: 0.8 }}>{label}</div>
+      <div style={{ fontSize: 20, fontWeight: 700, color: "#16213a" }}>{value}</div>
     </div>
   );
 }
 
 const panelStyle: CSSProperties = {
-  background: "#fff",
-  border: "1px solid #dbe4ee",
-  borderRadius: 20,
+  background: "rgba(255,255,255,0.94)",
+  border: "1px solid rgba(10,50,79,0.08)",
+  borderRadius: 22,
   padding: 18,
-  boxShadow: "0 16px 40px rgba(15, 23, 42, 0.06)",
+  boxShadow: "0 10px 24px rgba(15, 23, 42, 0.05)",
 };
 
 const panelTitleStyle: CSSProperties = {
   margin: "0 0 14px",
   color: "#14213d",
-  fontSize: 18,
+  fontSize: 16,
 };
 
 const formGridStyle: CSSProperties = {
@@ -383,10 +381,10 @@ const checkboxLabelStyle: CSSProperties = {
 };
 
 const insightCardStyle: CSSProperties = {
-  border: "1px solid #dbe4ee",
+  border: "1px solid rgba(10,50,79,0.08)",
   borderRadius: 16,
   padding: 12,
-  background: "linear-gradient(180deg, #ffffff 0%, #f8fbfd 100%)",
+  background: "rgba(248,250,252,0.96)",
 };
 
 const mutedTextStyle: CSSProperties = {
@@ -396,8 +394,8 @@ const mutedTextStyle: CSSProperties = {
 
 const miniButtonStyle: CSSProperties = {
   width: "auto",
-  padding: "6px 10px",
-  fontSize: 11,
+  padding: "8px 12px",
+  fontSize: 12,
 };
 
 function formatPercent(value?: number | null) {

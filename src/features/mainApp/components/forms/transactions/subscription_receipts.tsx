@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
-import '../table.css';
 import { ImStatsBars } from "react-icons/im";
 import useSubscriptions from "../../../hooks/transactions/useSubscriptions";
+import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../shared/DataTable";
 
 interface ReceiptRow {
   id: number;
@@ -51,31 +50,11 @@ export default function SubscriptionReceiptsForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof ReceiptRow>("receiptDate");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
-
-  const handleSortClick = (field: keyof ReceiptRow) => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDirection("asc"); }
-  };
-
-  const SortIcon = ({ field }: { field: keyof ReceiptRow }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
 
   const filteredData = params.rows.filter(row =>
     Object.values(row).some(value => value?.toString().toLowerCase().includes(searchTerm.toLowerCase()))
   );
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = a[sortField];
-    const bValue = b[sortField];
-    if (typeof aValue === "string" && typeof bValue === "string") return sortDirection === "asc" ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
-    if (typeof aValue === "number" && typeof bValue === "number") return sortDirection === "asc" ? aValue - bValue : bValue - aValue;
-    return 0;
-  });
 
   const totalCount = params.rows.length;
   const visibleCount = filteredData.length;
@@ -83,64 +62,45 @@ function Data({ params }: DataProps) {
 
   const formatCurrency = (amount: number, currencyCode?: string | null) => new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyCode || 'USD', minimumFractionDigits: 2 }).format(amount);
   const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const columns: Column<ReceiptRow>[] = [
+    { key: "receiptNumber", label: "Receipt #", sortable: true, render: (value) => <strong>{value}</strong> },
+    { key: "subscriptionReference", label: "Subscription", sortable: true },
+    { key: "receiptDate", label: "Receipt Date", sortable: true, render: (value) => value ? formatDate(String(value)) : "-" },
+    { key: "amountReceived", label: "Amount", sortable: true, align: "right", render: (value, row) => <span style={{ color: '#10b981', fontWeight: 700 }}>{formatCurrency(Number(value || 0), row.currencyCode)}</span> },
+    { key: "payerName", label: "Payer", sortable: true, render: (value) => value || "-" },
+    { key: "fundName", label: "Fund", sortable: true, render: (value) => value || "-" },
+    { key: "bankReference", label: "Bank Ref", render: (value) => value ? <Badge variant="info">{String(value)}</Badge> : "-" },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      render: (_, row) => (
+        <button type="button" className="inv-icon-btn inv-icon-btn-secondary" title="Download Receipt" onClick={() => void params.onDownloadReceipt(row.id)}>
+          PDF
+        </button>
+      ),
+    },
+  ];
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Subscription Receipts</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats"><ImStatsBars style={{ fontSize: '15px' }} /><span>{visibleCount} of {totalCount} Receipts</span></span>
-        </h2>
-        <div className="top-sub-container-right">
-          <div className="table-search"><input type="text" placeholder="Search receipts..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
+    <div className="inv-table-wrap">
+      <TableContainer
+        title="Subscription Receipts"
+        subtitle="Downloaded receipt register for completed subscription cash acknowledgements."
+        stats={<StatsPill><ImStatsBars style={{ fontSize: '15px' }} /><span>{visibleCount} of {totalCount} Receipts</span></StatsPill>}
+        actions={<SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search receipts..." />}
+      >
+        <div style={{ backgroundColor: '#f0fdf4', padding: '12px 15px', borderRadius: '8px', marginBottom: '15px', border: '1px solid #bbf7d0' }}>
+          <span style={{ fontWeight: 600, color: '#166534' }}>Total Received: {formatCurrency(totalReceived)}</span>
         </div>
-      </div>
-
-      <div style={{ backgroundColor: '#f0fdf4', padding: '12px 15px', borderRadius: '8px', marginBottom: '15px', border: '1px solid #bbf7d0' }}>
-        <span style={{ fontWeight: 600, color: '#166534' }}>Total Received: {formatCurrency(totalReceived)}</span>
-      </div>
-
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("receiptNumber")}>Receipt # <SortIcon field="receiptNumber" /></th>
-            <th onClick={() => handleSortClick("subscriptionReference")}>Subscription <SortIcon field="subscriptionReference" /></th>
-            <th onClick={() => handleSortClick("receiptDate")}>Receipt Date <SortIcon field="receiptDate" /></th>
-            <th onClick={() => handleSortClick("amountReceived")}>Amount <SortIcon field="amountReceived" /></th>
-            <th onClick={() => handleSortClick("payerName")}>Payer <SortIcon field="payerName" /></th>
-            <th>Fund</th>
-            <th>Bank Ref</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.receiptNumber}</strong></td>
-              <td>{row.subscriptionReference}</td>
-              <td>{row.receiptDate ? formatDate(row.receiptDate) : "-"}</td>
-              <td style={{ color: '#10b981', fontWeight: 600 }}>{formatCurrency(row.amountReceived, row.currencyCode)}</td>
-              <td>{row.payerName || "-"}</td>
-              <td>{row.fundName || "-"}</td>
-              <td><code style={{ fontSize: '11px' }}>{row.bankReference || "-"}</code></td>
-              <td>
-                <div className="actions-column">
-                  <button
-                    type="button"
-                    className="submit pbColor lColor1"
-                    style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }}
-                    onClick={() => void params.onDownloadReceipt(row.id)}
-                  >
-                    Download PDF
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && <tr><td colSpan={8} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>}
-        </tbody>
-      </table>
+        <DataTable
+          data={filteredData}
+          columns={columns}
+          rowKey="id"
+          loading={params.loading}
+          emptyMessage="No results found"
+        />
+      </TableContainer>
     </div>
   );
 }

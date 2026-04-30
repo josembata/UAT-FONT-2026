@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
 import { ImStatsBars } from "react-icons/im";
-import { FaEye } from "react-icons/fa";
-import "../table.css";
 import useUnitLedger, { type UnitLedgerEntry } from "../../../hooks/transactions/useUnitLedger";
+import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../shared/DataTable";
 
 interface LedgerViewRow {
   id: number;
@@ -74,8 +72,6 @@ export default function UnitLedgerForm() {
 }
 
 function LedgerTable({ rows, loading, error, onRefresh }: { rows: LedgerViewRow[]; loading: boolean; error: string | null; onRefresh: () => Promise<UnitLedgerEntry[]> }) {
-  const [sortField, setSortField] = useState<keyof LedgerViewRow>("transactionDate");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterFund, setFilterFund] = useState("all");
   const [filterType, setFilterType] = useState("all");
@@ -91,17 +87,6 @@ function LedgerTable({ rows, loading, error, onRefresh }: { rows: LedgerViewRow[
     });
   }, [rows, searchTerm, filterFund, filterType]);
 
-  const sortedRows = useMemo(() => {
-    return [...filteredRows].sort((left, right) => {
-      const a = left[sortField];
-      const b = right[sortField];
-      if (typeof a === "number" && typeof b === "number") {
-        return sortDirection === "asc" ? a - b : b - a;
-      }
-      return sortDirection === "asc" ? String(a ?? "").localeCompare(String(b ?? "")) : String(b ?? "").localeCompare(String(a ?? ""));
-    });
-  }, [filteredRows, sortField, sortDirection]);
-
   const totalUnitsIn = filteredRows.reduce((sum, row) => sum + row.unitsIn, 0);
   const totalUnitsOut = filteredRows.reduce((sum, row) => sum + row.unitsOut, 0);
   const totalAmount = filteredRows.reduce((sum, row) => sum + row.amount, 0);
@@ -114,28 +99,31 @@ function LedgerTable({ rows, loading, error, onRefresh }: { rows: LedgerViewRow[
     ? formatCurrency(totalAmount, 2, amountCurrencyCodes[0])
     : `${formatNumber(totalAmount)} (mixed currencies)`;
 
-  const SortIcon = ({ field }: { field: keyof LedgerViewRow }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
+  const columns: Column<LedgerViewRow>[] = [
+    { key: "transactionDate", label: "Date", sortable: true, render: (value) => formatDateTime(String(value)) },
+    { key: "investorName", label: "Investor", sortable: true, render: (_, row) => <div style={{ display: "grid", gap: "2px" }}><span>{row.investorName}</span><span style={{ fontSize: "11px", color: "#64748b" }}>{row.accountNumber}</span></div> },
+    { key: "fundName", label: "Fund", sortable: true },
+    { key: "shareClassLabel", label: "Share Class", sortable: true },
+    { key: "transactionType", label: "Type", sortable: true, render: (value, row) => <Badge variant={row.unitsIn > 0 ? "success" : row.unitsOut > 0 ? "danger" : "default"}>{String(value)}</Badge> },
+    { key: "sourceReference", label: "Reference", sortable: true },
+    { key: "unitsIn", label: "Units In", sortable: true, align: "right", render: (value) => Number(value) > 0 ? formatNumber(Number(value), 4) : "-" },
+    { key: "unitsOut", label: "Units Out", sortable: true, align: "right", render: (value) => Number(value) > 0 ? formatNumber(Number(value), 4) : "-" },
+    { key: "navPrice", label: "NAV", sortable: true, align: "right", render: (value, row) => formatCurrency(Number(value), 4, row.currencyCode) },
+    { key: "amount", label: "Amount", sortable: true, align: "right", render: (value, row) => <strong>{formatCurrency(Number(value), 2, row.currencyCode)}</strong> },
+    { key: "balanceUnits", label: "Balance", sortable: true, align: "right", render: (value) => formatNumber(Number(value), 4) },
+  ];
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Unit Ledger</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{filteredRows.length} of {rows.length} Transactions</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right">
+    <div className="inv-table-wrap">
+      <TableContainer
+        title="Unit Ledger"
+        subtitle="Investor unit movement register with running balances across subscriptions and redemptions."
+        stats={<StatsPill><ImStatsBars style={{ fontSize: "15px" }} /><span>{filteredRows.length} of {rows.length} Transactions</span></StatsPill>}
+        actions={<div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button className="submit-btn" onClick={() => void onRefresh().catch(() => undefined)} style={{ backgroundColor: "#64748b" }} disabled={loading}>{loading ? "Refreshing..." : "Refresh"}</button>
-          <div className="table-search"><input type="text" placeholder="Search ledger..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} /></div>
-        </div>
-      </div>
+          <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search ledger..." />
+        </div>}
+      >
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 5px" }}>
         <SummaryCard label="Total Units In" value={formatNumber(totalUnitsIn, 4)} color="#16a34a" />
@@ -165,49 +153,14 @@ function LedgerTable({ rows, loading, error, onRefresh }: { rows: LedgerViewRow[
       </div>
 
       {error && <div style={{ color: "#ef4444", marginBottom: "10px" }}>{error}</div>}
-
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => toggleSort("transactionDate", sortField, sortDirection, setSortField, setSortDirection)}>Date <SortIcon field="transactionDate" /></th>
-            <th onClick={() => toggleSort("investorName", sortField, sortDirection, setSortField, setSortDirection)}>Investor <SortIcon field="investorName" /></th>
-            <th onClick={() => toggleSort("fundName", sortField, sortDirection, setSortField, setSortDirection)}>Fund <SortIcon field="fundName" /></th>
-            <th onClick={() => toggleSort("shareClassLabel", sortField, sortDirection, setSortField, setSortDirection)}>Share Class <SortIcon field="shareClassLabel" /></th>
-            <th onClick={() => toggleSort("transactionType", sortField, sortDirection, setSortField, setSortDirection)}>Type <SortIcon field="transactionType" /></th>
-            <th>Reference</th>
-            <th style={{ textAlign: "right" }}>Units In</th>
-            <th style={{ textAlign: "right" }}>Units Out</th>
-            <th style={{ textAlign: "right" }}>NAV</th>
-            <th style={{ textAlign: "right" }}>Amount</th>
-            <th style={{ textAlign: "right" }}>Balance</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedRows.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td>{formatDateTime(row.transactionDate)}</td>
-              <td>
-                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                  <span>{row.investorName}</span>
-                  <span style={{ fontSize: "11px", color: "#64748b" }}>{row.accountNumber}</span>
-                </div>
-              </td>
-              <td>{row.fundName}</td>
-              <td>{row.shareClassLabel}</td>
-              <td><span className={row.unitsIn > 0 ? "is-active" : row.unitsOut > 0 ? "is-deactive" : ""}>{row.transactionType}</span></td>
-              <td>{row.sourceReference}</td>
-              <td style={{ textAlign: "right", color: "#16a34a" }}>{row.unitsIn > 0 ? formatNumber(row.unitsIn, 4) : "-"}</td>
-              <td style={{ textAlign: "right", color: "#dc2626" }}>{row.unitsOut > 0 ? formatNumber(row.unitsOut, 4) : "-"}</td>
-              <td style={{ textAlign: "right" }}>{formatCurrency(row.navPrice, 4, row.currencyCode)}</td>
-              <td style={{ textAlign: "right" }}><strong>{formatCurrency(row.amount, 2, row.currencyCode)}</strong></td>
-              <td style={{ textAlign: "right" }}>{formatNumber(row.balanceUnits, 4)}</td>
-              <td><div className="actions-column"><span className="action-button" title="Ledger details" style={{ color: "#64748b" }}><FaEye /></span></div></td>
-            </tr>
-          ))}
-          {sortedRows.length === 0 && <tr><td colSpan={12} className="no-results">{loading ? "Loading..." : "No ledger entries found"}</td></tr>}
-        </tbody>
-      </table>
+        <DataTable
+          data={filteredRows}
+          columns={columns}
+          rowKey="id"
+          loading={loading}
+          emptyMessage="No ledger entries found"
+        />
+      </TableContainer>
     </div>
   );
 }
@@ -220,14 +173,6 @@ function getInvestorName(entry: UnitLedgerEntry) {
   const investor = entry.account?.investor;
   if (!investor) return "-";
   return investor.displayName || investor.companyName || [investor.firstName, investor.lastName].filter(Boolean).join(" ") || `Investor ${investor.id}`;
-}
-
-function toggleSort(field: keyof LedgerViewRow, currentField: keyof LedgerViewRow, currentDirection: "asc" | "desc", setField: (field: keyof LedgerViewRow) => void, setDirection: (direction: "asc" | "desc") => void) {
-  if (currentField === field) setDirection(currentDirection === "asc" ? "desc" : "asc");
-  else {
-    setField(field);
-    setDirection("asc");
-  }
 }
 
 function formatCurrency(value: number | null | undefined, fractionDigits = 2, currencyCode = "USD") {

@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
+import { DataTable, TableContainer, SearchInput, Pagination, StatsPill, type Column } from "../DataTable";
+import { CreateButton } from "../CreateButton";
 import { ImStatsBars } from "react-icons/im";
 import useFundParameters from "../../../hooks/funds/useFundParameters";
 import type { FundParameter, CreateFundParameterDTO } from "../../../hooks/funds/useFundParameters";
@@ -94,11 +93,12 @@ function Data({ params }: DataProps) {
     <div className="p-0">
       <TableContainer
         title="Fund Parameters"
+        subtitle="Fund Configuration"
         stats={
-          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
-            <ImStatsBars className="h-4 w-4" />
+          <StatsPill>
+            <ImStatsBars className="h-4 w-4 text-[var(--color-gold-500)]" />
             <span className="text-sm font-semibold">{filtered.length} of {params.parameters.length} Parameters</span>
-          </div>
+          </StatsPill>
         }
         actions={
           <>
@@ -107,9 +107,9 @@ function Data({ params }: DataProps) {
           </>
         }
       >
-        <div className="mb-4 flex gap-2">
+        <div className="mb-4 flex flex-wrap gap-2">
           <select 
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-gray-50" 
+            className="select dbColor min-w-[220px]" 
             value={params.filterFund} 
             onChange={(e) => params.setFilterFund(e.target.value)}
           >
@@ -123,6 +123,7 @@ function Data({ params }: DataProps) {
           data={paginatedData}
           columns={columns}
           rowKey="id"
+          serialNumberStart={(currentPage - 1) * pageSize + 1}
           loading={params.loading}
           onDelete={(row) => params.onDelete(row.id)}
           emptyMessage="No parameters found"
@@ -200,50 +201,80 @@ function Form({ params, funds, onCreate }: FormExtendedProps) {
     }
   };
 
+  if (!params.form) return null;
+
+  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
+      {children}
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
   return (
-    <section
-      style={
-        params.form
-          ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" }
-          : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-      }
-    >
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>Add Fund Parameter</h3>
-
-        <div className="formRow"><label className="label">Fund *</label><select name="fundId" value={formData.fundId} onChange={handleChange} className="select dbColor"><option value="">Select fund</option>{funds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.fundId && <span className="error">{errors.fundId}</span>}</div>
-
-        <div className="formRow"><label className="label">Parameter Code *</label><input name="parameterCode" value={formData.parameterCode} onChange={handleChange} className="input dbColor" /></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.parameterCode && <span className="error">{errors.parameterCode}</span>}</div>
-
-        <div className="formRow"><label className="label">Parameter Name *</label><input name="parameterName" value={formData.parameterName} onChange={handleChange} className="input dbColor" /></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.parameterName && <span className="error">{errors.parameterName}</span>}</div>
-
-        <div className="formRow"><label className="label">Parameter Value *</label><textarea name="parameterValue" value={formData.parameterValue} onChange={handleChange} className="input dbColor" rows={3} /></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.parameterValue && <span className="error">{errors.parameterValue}</span>}</div>
-
-        <div className="formRow"><label className="label">Effective From *</label><input type="date" name="effectiveFrom" value={formData.effectiveFrom} onChange={handleChange} className="input dbColor" /></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.effectiveFrom && <span className="error">{errors.effectiveFrom}</span>}</div>
-
-        <div className="formRow"><label className="label">Effective To</label><input type="date" name="effectiveTo" value={formData.effectiveTo} onChange={handleChange} className="input dbColor" /></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.effectiveTo && <span className="error">{errors.effectiveTo}</span>}</div>
-
-        {errors.submit && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.submit}</span></div>}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "Creating..." : "Create Parameter"}</button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 7h16" />
+                <path d="M4 12h16" />
+                <path d="M4 17h10" />
+              </svg>
+            </div>
+            <div>
+              <div className="inv-modal-title">New Fund Parameter</div>
+              <div className="inv-modal-subtitle">Capture a configurable fund setting with date effectivity</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={() => params.setForm(false)}>×</button>
         </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
-    </section>
+
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Parameter Details</span>
+              <div className="inv-form-section-line" />
+            </div>
+            <div className="inv-form-grid">
+              <F label="Fund" req error={errors.fundId}>
+                <select name="fundId" value={formData.fundId} onChange={handleChange} className={`inv-select${errors.fundId ? " inv-input-error" : ""}`}>
+                  <option value="">Select fund...</option>
+                  {funds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+              </F>
+              <F label="Parameter Code" req error={errors.parameterCode}>
+                <input name="parameterCode" value={formData.parameterCode} onChange={handleChange} className={`inv-input${errors.parameterCode ? " inv-input-error" : ""}`} />
+              </F>
+              <F label="Parameter Name" req error={errors.parameterName}>
+                <input name="parameterName" value={formData.parameterName} onChange={handleChange} className={`inv-input${errors.parameterName ? " inv-input-error" : ""}`} />
+              </F>
+              <F label="Effective From" req error={errors.effectiveFrom}>
+                <input type="date" name="effectiveFrom" value={formData.effectiveFrom} onChange={handleChange} className={`inv-input${errors.effectiveFrom ? " inv-input-error" : ""}`} />
+              </F>
+              <F label="Effective To" error={errors.effectiveTo}>
+                <input type="date" name="effectiveTo" value={formData.effectiveTo} onChange={handleChange} className={`inv-input${errors.effectiveTo ? " inv-input-error" : ""}`} />
+              </F>
+              <div className="inv-form-col-span-2">
+                <F label="Parameter Value" req error={errors.parameterValue}>
+                  <textarea name="parameterValue" value={formData.parameterValue} onChange={handleChange} className={`inv-textarea${errors.parameterValue ? " inv-input-error" : ""}`} rows={3} />
+                </F>
+              </div>
+            </div>
+          </div>
+
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">✓</span>
+            {isSubmitting ? "Creating..." : "Create Parameter"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
-
-function Button({ params }: FormProps) {
-  return <CreateButton onClick={() => params.setForm(!params.form)}>New Parameter</CreateButton>;
-}
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

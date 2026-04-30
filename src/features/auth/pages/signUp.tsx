@@ -1,5 +1,7 @@
 import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { HiArrowRight, HiOutlineCheckBadge, HiOutlineDocumentCheck, HiOutlineUserGroup } from "react-icons/hi2";
+import { RiSparklingLine } from "react-icons/ri";
 import TopNavBar from "../../home/components/topNavBar";
 import './auth.css';
 import SignUpService from "../services/signUpService";
@@ -82,47 +84,144 @@ export default function SignUpPage() {
     <div className="auth-page">
       <TopNavBar />
 
-      <div className="auth-wrapper">
-        <h1 className="auth-title">Create Account</h1>
+      <div className="auth-shell">
+        <section className="auth-showcase">
+          <div className="auth-showcase-top">
+            <span className="auth-badge">
+              <RiSparklingLine />
+              Guided Investor Onboarding
+            </span>
+            <h1>Open the door to a sharper fund experience.</h1>
+            <p>
+              Register once and step into a cleaner digital operating model for investor records,
+              allocations, approvals, subscriptions, and lifecycle reporting.
+            </p>
 
-        <form className="auth-form">
-          <div className="input-group">
-            <label>Username</label>
-            <input type="text" placeholder="Enter username" value={username} onChange={e => setUsername(e.target.value)} />
+            <div className="auth-metrics">
+              <div className="auth-metric">
+                <span className="auth-metric-value">Fast</span>
+                <span className="auth-metric-label">Account creation</span>
+              </div>
+              <div className="auth-metric">
+                <span className="auth-metric-value">Verified</span>
+                <span className="auth-metric-label">Email activation</span>
+              </div>
+              <div className="auth-metric">
+                <span className="auth-metric-value">Structured</span>
+                <span className="auth-metric-label">Fund workflows</span>
+              </div>
+            </div>
+
+            <div className="auth-feature-grid">
+              <div className="auth-feature-card">
+                <span className="auth-feature-icon">
+                  <HiOutlineUserGroup />
+                </span>
+                <div className="auth-feature-title">Built for real fund teams</div>
+                <div className="auth-feature-text">
+                  Create profiles that flow into investor operations, servicing, and controlled
+                  internal access.
+                </div>
+              </div>
+
+              <div className="auth-feature-card">
+                <span className="auth-feature-icon">
+                  <HiOutlineDocumentCheck />
+                </span>
+                <div className="auth-feature-title">Ready for compliant onboarding</div>
+                <div className="auth-feature-text">
+                  Start with a polished account setup foundation before verification and full
+                  engagement.
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="input-group">
-            <label>Full Name</label>
-            <input type="text" placeholder="Enter full name" value={fullname} onChange={e => setFullname(e.target.value)} />
+          <div className="auth-showcase-bottom">
+            <div className="auth-trust-band">
+              <span className="auth-trust-item">
+                <HiOutlineCheckBadge />
+                Verification-first activation
+              </span>
+              <span className="auth-trust-item">
+                <HiOutlineDocumentCheck />
+                Fund-ready account setup
+              </span>
+            </div>
           </div>
+        </section>
 
-          <div className="input-group">
-            <label>Email</label>
-            <input type="email" placeholder="email@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+        <section className="auth-panel">
+          <div className="auth-card">
+            <div className="auth-card-head">
+              <div>
+                <span className="auth-kicker">
+                  <HiOutlineCheckBadge />
+                  Create Access
+                </span>
+                <h2 className="auth-title">Open your account</h2>
+                <p className="auth-subtitle">
+                  Set up your credentials and register the identity details used across your fund
+                  workspace.
+                </p>
+              </div>
+              <span className="auth-chip">Polished onboarding</span>
+            </div>
+
+            <form className="auth-form">
+              <div className="auth-grid">
+                <div className="input-group">
+                  <label>Username</label>
+                  <input type="text" placeholder="Choose a username" value={username} onChange={e => setUsername(e.target.value)} />
+                </div>
+
+                <div className="input-group">
+                  <label>Full Name</label>
+                  <input type="text" placeholder="Enter your full name" value={fullname} onChange={e => setFullname(e.target.value)} />
+                </div>
+
+                <div className="input-group input-group-full">
+                  <label>Email</label>
+                  <input type="email" placeholder="name@firm.com" value={email} onChange={e => setEmail(e.target.value)} />
+                </div>
+
+                <div className="input-group">
+                  <label>Password</label>
+                  <input type="password" placeholder="Create a password" value={password} onChange={e => setPassword(e.target.value)} />
+                </div>
+
+                <div className="input-group">
+                  <label>Confirm Password</label>
+                  <input type="password" placeholder="Repeat your password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="auth-inline-note">
+                <HiOutlineCheckBadge />
+                Your email will be verified before the account moves into active fund access.
+              </div>
+
+              {error && <div className="error">{error}</div>}
+
+              <div className="auth-actions">
+                <button type="button" className="auth-btn" onClick={handleClick}>
+                  {loading ? <LoadingSpinner/> : <><span>Create Account</span><HiArrowRight /></>}
+                </button>
+              </div>
+
+              <div className="auth-links">
+                <span className="link-text" onClick={() => navigate("/auth/sign-in")}>
+                  Already have an account? Sign in
+                </span>
+              </div>
+
+              <div className="auth-footer-note">
+                Registration is the first step. Email verification completes activation and routes
+                you into the main fund operations environment.
+              </div>
+            </form>
           </div>
-
-          <div className="input-group">
-            <label>Password</label>
-            <input type="password" placeholder="********" value={password} onChange={e => setPassword(e.target.value)} />
-          </div>
-
-          <div className="input-group">
-            <label>Confirm Password</label>
-            <input type="password" placeholder="********" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-          </div>
-
-          {error && <div className="error">{error}</div>}
-
-          <button type="button" className="auth-btn" onClick={handleClick}>
-            {
-              loading ? <LoadingSpinner/> : "Sign Up"
-            }
-          </button>
-
-          <span className="link-text" onClick={() => navigate("/auth/sign-in")}>
-            Already have an account? Sign In
-          </span>
-        </form>
+        </section>
       </div>
     </div>
   );

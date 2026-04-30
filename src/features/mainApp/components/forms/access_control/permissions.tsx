@@ -1,12 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
+import { useState, useEffect } from "react";
 import { ImStatsBars } from "react-icons/im";
 import usePermissions from "../../../hooks/access_control/usePermissions";
 import type { Permission, CreatePermissionDTO } from "../../../hooks/access_control/usePermissions";
 import useSystemModules from "../../../hooks/master_setup/useSystemModules";
 import { api } from "../../../../../config/api";
+import { DataTable, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -67,22 +65,7 @@ export default function PermissionsForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<"permissionCode" | "permissionName" | "description" | "moduleName">("permissionName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
-
-  const handleSortClick = (field: "permissionCode" | "permissionName" | "description" | "moduleName") => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: "permissionCode" | "permissionName" | "description" | "moduleName" }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
 
   const permissionList = Array.isArray(params.permissions) ? params.permissions : [];
 
@@ -101,44 +84,54 @@ function Data({ params }: DataProps) {
     return matchesSearch && matchesModule;
   });
 
-  const sortedData = [...filteredData].sort((a, b) => {
-    const getValue = (item: typeof filteredData[number]) => {
-      if (sortField === "permissionCode") return item.permissionCode;
-      if (sortField === "permissionName") return item.permissionName;
-      if (sortField === "moduleName") return item.moduleName;
-      return item.description || "";
-    };
-
-    const aValue = getValue(a);
-    const bValue = getValue(b);
-    return sortDirection === "asc" ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
-  });
-
   const totalCount = normalized.length;
   const visibleCount = filteredData.length;
   const uniqueModules = Array.from(new Map(normalized.filter((p) => p.moduleId).map((p) => [p.moduleId, { id: p.moduleId as number, name: p.moduleName }])).values());
 
-  return (
-    <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Permissions</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} of {totalCount} Permissions</span>
-          </span>
-        </h2>
+  const columns: Column<(typeof filteredData)[number]>[] = [
+    {
+      key: "permissionCode",
+      label: "Code",
+      sortable: true,
+      width: "140px",
+      render: (value) => <span style={{ fontFamily: "var(--inv-font-display)", fontWeight: 700, fontSize: 12, color: "var(--inv-ink-700)", letterSpacing: "0.04em" }}>{value}</span>,
+    },
+    {
+      key: "permissionName",
+      label: "Permission",
+      sortable: true,
+      width: "240px",
+      render: (value) => <span style={{ fontWeight: 600, color: "var(--inv-ink-900)" }}>{value}</span>,
+    },
+    { key: "moduleName", label: "Module", sortable: true, width: "190px" },
+    {
+      key: "description",
+      label: "Description",
+      sortable: true,
+      render: (value) => value ? <span title={value}>{String(value).length > 64 ? `${String(value).slice(0, 64)}...` : value}</span> : "—",
+    },
+  ];
 
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <div className="table-search">
-            <input type="text" placeholder="Search permissions..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+  return (
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Permissions</div>
+          <div className="inv-toolbar-sub">Access Control</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{visibleCount} / {totalCount}</span>
           </div>
+          <div className="inv-search-wrap">
+            <input className="inv-search" type="text" placeholder="Search permissions..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
+          <Button params={{ form: params.form, setForm: params.setForm }} />
         </div>
       </div>
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px" }}>
-        <select className="select dbColor" value={params.filterModule} onChange={(e) => params.setFilterModule(e.target.value)} style={{ padding: "6px 15px", fontSize: "13px", width: "auto" }}>
+      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 18px" }}>
+        <select className="inv-select" value={params.filterModule} onChange={(e) => params.setFilterModule(e.target.value)} style={{ width: "auto", minWidth: 200 }}>
           <option value="all">All Modules</option>
           {uniqueModules.map((mod) => (
             <option key={mod.id} value={mod.id}>{mod.name}</option>
@@ -152,38 +145,15 @@ function Data({ params }: DataProps) {
         </div>
       )}
 
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("permissionCode")}>Code <SortIcon field="permissionCode" /></th>
-            <th onClick={() => handleSortClick("permissionName")}>Name <SortIcon field="permissionName" /></th>
-            <th onClick={() => handleSortClick("moduleName")}>Module <SortIcon field="moduleName" /></th>
-            <th onClick={() => handleSortClick("description")}>Description <SortIcon field="description" /></th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.permissionCode}</strong></td>
-              <td>{row.permissionName}</td>
-              <td>{row.moduleName}</td>
-              <td title={row.description || undefined}>{row.description ? (row.description.length > 40 ? row.description.substring(0, 40) + "..." : row.description) : "-"}</td>
-              <td>
-                <div className="actions-column">
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span>
-                  <span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && (
-            <tr>
-              <td colSpan={5} className="no-results">No results found</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <DataTable
+        data={filteredData}
+        columns={columns}
+        rowKey="id"
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No permissions found"
+      />
     </div>
   );
 }
@@ -305,71 +275,64 @@ function Form({ params, modules, editingPermission, onCreate, onUpdate }: FormEx
     }
   };
 
+  if (!params.form) return null;
   return (
-    <section
-      style={
-        params.form
-          ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" }
-          : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-      }
-    >
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingPermission ? "Edit Permission" : "Create New Permission"}</h3>
-
-        <div className="formRow">
-          <label className="label">Permission Code *</label>
-          <div style={{ display: "flex", gap: "8px", width: "100%" }}>
-            <input name="permissionCode" value={formData.permissionCode} onChange={handleChange} className="input dbColor" placeholder="e.g., VIEW_FUNDS" maxLength={100} style={{ textTransform: "uppercase" }} disabled={isSubmitting || isGeneratingCode} />
-            <button type="button" className="submit pbColor lColor1" onClick={() => void handleGeneratePermissionCode()} disabled={isSubmitting || isGeneratingCode} style={{ minWidth: "140px" }}>
-              {isGeneratingCode ? "Generating..." : "Generate Code"}
-            </button>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingPermission ? "Edit Permission" : "New Permission"}</div>
+              <div className="inv-modal-subtitle">Define module-level access capabilities.</div>
+            </div>
           </div>
+          <button className="inv-modal-close" onClick={() => params.setForm(false)}>×</button>
         </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.permissionCode && <span className="error">{errors.permissionCode}</span>}
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Permission Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Permission Code</label>
+                <div className="inv-code-wrap">
+                  <input name="permissionCode" value={formData.permissionCode} onChange={handleChange} className={`inv-input${errors.permissionCode ? " inv-input-error" : ""}`} placeholder="e.g. VIEW_FUNDS" maxLength={100} style={{ textTransform: "uppercase" }} disabled={isSubmitting || isGeneratingCode} />
+                  <button type="button" className="inv-btn-generate" onClick={() => void handleGeneratePermissionCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "…" : "Generate"}</button>
+                </div>
+                {errors.permissionCode && <span className="inv-error-msg">{errors.permissionCode}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Permission Name</label>
+                <input name="permissionName" value={formData.permissionName} onChange={handleChange} className={`inv-input${errors.permissionName ? " inv-input-error" : ""}`} placeholder="e.g. View Funds" maxLength={150} disabled={isSubmitting} />
+                {errors.permissionName && <span className="inv-error-msg">{errors.permissionName}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Module</label>
+                <select name="moduleId" value={formData.moduleId} onChange={handleChange} className={`inv-select${errors.moduleId ? " inv-input-error" : ""}`} disabled={isSubmitting}>
+                  <option value="">Select Module</option>
+                  {modules.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.code})</option>)}
+                </select>
+                {errors.moduleId && <span className="inv-error-msg">{errors.moduleId}</span>}
+              </div>
+              <div className="inv-field inv-form-col-span-2">
+                <label className="inv-label">Description</label>
+                <textarea name="description" value={formData.description} onChange={handleChange} className="inv-textarea" placeholder="Describe what this permission allows..." rows={4} disabled={isSubmitting} />
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
         </div>
-
-        <div className="formRow">
-          <label className="label">Permission Name *</label>
-          <input name="permissionName" value={formData.permissionName} onChange={handleChange} className="input dbColor" placeholder="e.g., View Funds" maxLength={150} disabled={isSubmitting} />
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? (editingPermission ? "Updating..." : "Creating...") : (editingPermission ? "Update Permission" : "Create Permission")}
+          </button>
         </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.permissionName && <span className="error">{errors.permissionName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Module *</label>
-          <select name="moduleId" value={formData.moduleId} onChange={handleChange} className="select dbColor" disabled={isSubmitting}>
-            <option value="">Select Module</option>
-            {modules.map((m) => (
-              <option key={m.id} value={m.id}>{m.name} ({m.code})</option>
-            ))}
-          </select>
-        </div>
-        <div style={{ width: "100%", display: "flex" }}>
-          {errors.moduleId && <span className="error">{errors.moduleId}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Description</label>
-          <textarea name="description" value={formData.description} onChange={handleChange} className="input dbColor" placeholder="Describe what this permission allows..." rows={4} disabled={isSubmitting} />
-        </div>
-
-        {errors.submit && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.submit}</span></div>}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? (editingPermission ? "Updating..." : "Creating...") : (editingPermission ? "Update Permission" : "Create Permission")}</button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
-        </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
-    </section>
+      </div>
+    </div>
   );
 }
 
 function Button({ params }: FormProps) {
-  return <button onClick={() => params.setForm(true)} className="submit-btn">Create Permission</button>;
+  return <button type="button" onClick={() => params.setForm(true)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Permission</button>;
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

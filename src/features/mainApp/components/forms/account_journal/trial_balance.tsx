@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
 import { FaFileCsv, FaFilePdf, FaPrint } from "react-icons/fa";
-import "../table.css";
 import { ImStatsBars } from "react-icons/im";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 import useTrialBalanceReport from "../../../hooks/account_journal/useTrialBalanceReport";
 import useFunds from "../../../hooks/funds/useFunds";
+import { DataTable, type Column } from "../DataTable";
 
 export default function TrialBalance() {
   const { rows, loading, error, fetchTrialBalance } = useTrialBalanceReport();
@@ -44,20 +43,9 @@ export default function TrialBalance() {
 }
 
 function TrialBalanceTable({ rows, loading, error, validationError, fromDate, toDate, fundId, setFromDate, setToDate, setFundId, onRun, onReset, funds }: { rows: Array<{ accountCode: string; accountName: string; accountType: string; totalDebit: number; totalCredit: number; netBalance: number }>; loading: boolean; error: string | null; validationError: string | null; fromDate: string; toDate: string; fundId: string; setFromDate: (v: string) => void; setToDate: (v: string) => void; setFundId: (v: string) => void; onRun: () => Promise<void>; onReset: () => void; funds: Array<{ id: number; fundName?: string; fundCode?: string; baseCurrency?: { currencyCode?: string } | null }> }) {
-  const [sortField, setSortField] = useState<"accountCode" | "accountName" | "accountType" | "totalDebit" | "totalCredit" | "netBalance">("accountCode");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
 
-  const SortIcon = ({ field }: { field: typeof sortField }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-
   const filtered = useMemo(() => rows.filter((r) => [r.accountCode, r.accountName, r.accountType].join(" ").toLowerCase().includes(searchTerm.toLowerCase())), [rows, searchTerm]);
-
-  const sorted = useMemo(() => [...filtered].sort((a, b) => {
-    const av = a[sortField];
-    const bv = b[sortField];
-    if (typeof av === "number" && typeof bv === "number") return sortDirection === "asc" ? av - bv : bv - av;
-    return sortDirection === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-  }), [filtered, sortField, sortDirection]);
 
   const totals = useMemo(() => ({ debit: filtered.reduce((s, r) => s + Number(r.totalDebit || 0), 0), credit: filtered.reduce((s, r) => s + Number(r.totalCredit || 0), 0) }), [filtered]);
   const selectedFund = fundId ? funds.find((fund) => String(fund.id) === String(fundId)) : null;
@@ -76,6 +64,14 @@ function TrialBalanceTable({ rows, loading, error, validationError, fromDate, to
   const totalDebitDisplay = formatExportAmount(totals.debit);
   const totalCreditDisplay = formatExportAmount(totals.credit);
   const netBalanceDisplay = formatExportAmount(totals.debit - totals.credit);
+  const columns: Column<{ accountCode: string; accountName: string; accountType: string; totalDebit: number; totalCredit: number; netBalance: number }>[] = [
+    { key: "accountCode", label: "Code", sortable: true, render: (value) => <strong>{String(value || "-")}</strong> },
+    { key: "accountName", label: "Account Name", sortable: true },
+    { key: "accountType", label: "Type", sortable: true },
+    { key: "totalDebit", label: "Debit", sortable: true, align: "right", render: (value) => fundId ? fmt(Number(value || 0)) : formatPlainNumber(Number(value || 0)) },
+    { key: "totalCredit", label: "Credit", sortable: true, align: "right", render: (value) => fundId ? fmt(Number(value || 0)) : formatPlainNumber(Number(value || 0)) },
+    { key: "netBalance", label: "Net Balance", sortable: true, align: "right", render: (value) => fundId ? fmt(Number(value || 0)) : formatPlainNumber(Number(value || 0)) },
+  ];
 
   const exportRows = filtered.map((row) => ({
     "Account Code": row.accountCode,
@@ -202,47 +198,53 @@ function TrialBalanceTable({ rows, loading, error, validationError, fromDate, to
   };
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading"><span>Trial Balance</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} Accounts</span></span></h2>
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Trial Balance</div>
+          <div className="inv-toolbar-sub">Account Journal Reporting</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{filtered.length} Accounts</span>
+          </div>
+          <div className="inv-search-wrap">
+            <input className="inv-search" type="text" placeholder="Search accounts..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
+        </div>
       </div>
 
-      <div style={{ backgroundColor: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "20px", border: "1px solid #e2e8f0" }}>
+      <div style={{ backgroundColor: "#f8fafc", padding: "20px", borderRadius: "12px", margin: "16px", border: "1px solid #e2e8f0" }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", marginBottom: "12px" }}>
           <div><label style={{ fontSize: "13px", fontWeight: 500, color: "#64748b", marginBottom: "6px", display: "block" }}>From Date</label><input type="date" className="input dbColor" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={{ width: "100%" }} /></div>
           <div><label style={{ fontSize: "13px", fontWeight: 500, color: "#64748b", marginBottom: "6px", display: "block" }}>To Date</label><input type="date" className="input dbColor" value={toDate} onChange={(e) => setToDate(e.target.value)} style={{ width: "100%" }} /></div>
           <div><label style={{ fontSize: "13px", fontWeight: 500, color: "#64748b", marginBottom: "6px", display: "block" }}>Fund</label><select className="select dbColor" value={fundId} onChange={(e) => setFundId(e.target.value)} style={{ width: "100%" }}><option value="">All Funds</option>{funds.map((f) => <option key={f.id} value={f.id}>{f.fundName || f.fundCode || `Fund ${f.id}`}</option>)}</select></div>
         </div>
         <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <button className="submit" type="button" onClick={handleCsvExport} disabled={loading || exportRows.length === 0}><FaFileCsv style={{ marginRight: "8px" }} />CSV</button>
-          <button className="submit" type="button" onClick={handlePdfExport} disabled={loading || exportRows.length === 0}><FaFilePdf style={{ marginRight: "8px" }} />PDF</button>
-          <button className="submit" type="button" onClick={handlePrint} disabled={loading || exportRows.length === 0}><FaPrint style={{ marginRight: "8px" }} />Print</button>
-          <button className="submit" type="button" onClick={onReset} disabled={loading}>Reset</button>
-          <button className="submit pbColor lColor1" onClick={onRun} disabled={loading}>{loading ? "Running..." : "Run Report"}</button>
+          <button className="inv-action-btn inv-action-btn-secondary" type="button" onClick={handleCsvExport} disabled={loading || exportRows.length === 0}><FaFileCsv /><span>CSV</span></button>
+          <button className="inv-action-btn inv-action-btn-secondary" type="button" onClick={handlePdfExport} disabled={loading || exportRows.length === 0}><FaFilePdf /><span>PDF</span></button>
+          <button className="inv-action-btn inv-action-btn-neutral" type="button" onClick={handlePrint} disabled={loading || exportRows.length === 0}><FaPrint /><span>Print</span></button>
+          <button className="inv-action-btn inv-action-btn-primary" type="button" onClick={onReset} disabled={loading}><span>Reset</span></button>
+          <button className="inv-btn-create" onClick={onRun} disabled={loading}><span className="inv-btn-create-icon">+</span>{loading ? "Running..." : "Run Report"}</button>
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 5px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 16px" }}>
         <SummaryCard label={fundId ? `Total Debit (${selectedCurrencyCode})` : "Total Debit"} value={totalDebitDisplay} color="#2563eb" />
         <SummaryCard label={fundId ? `Total Credit (${selectedCurrencyCode})` : "Total Credit"} value={totalCreditDisplay} color="#7c3aed" />
         <SummaryCard label={fundId ? `Net Balance (${selectedCurrencyCode})` : "Net Balance"} value={netBalanceDisplay} color={Math.abs(totals.debit - totals.credit) < 0.01 ? "#16a34a" : "#dc2626"} />
       </div>
 
-      <div className="top-sub-container-right" style={{ justifyContent: "flex-end", marginBottom: "12px" }}>
-        <div className="table-search"><input type="text" placeholder="Search accounts..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div>
+      {validationError && <div style={{ color: "#ef4444", margin: "0 16px 10px" }}>{validationError}</div>}
+      {error && <div style={{ color: "#ef4444", margin: "0 16px 10px" }}>{error}</div>}
+
+      <DataTable data={filtered} columns={columns} rowKey="accountCode" loading={loading} emptyMessage="No results found" />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, padding: "14px 16px 18px" }}>
+        <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Total Debit</span><strong>{totalDebitDisplay}</strong></div>
+        <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Total Credit</span><strong>{totalCreditDisplay}</strong></div>
+        <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Net Balance</span><strong>{netBalanceDisplay}</strong></div>
       </div>
-
-      {validationError && <div style={{ color: "#ef4444", marginBottom: "10px" }}>{validationError}</div>}
-      {error && <div style={{ color: "#ef4444", marginBottom: "10px" }}>{error}</div>}
-
-      <table className="table">
-        <thead><tr className="th-row"><th className="round-top-left-corner" onClick={() => { setSortField("accountCode"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Code <SortIcon field="accountCode" /></th><th onClick={() => { setSortField("accountName"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Account Name <SortIcon field="accountName" /></th><th onClick={() => { setSortField("accountType"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Type <SortIcon field="accountType" /></th><th onClick={() => { setSortField("totalDebit"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Debit <SortIcon field="totalDebit" /></th><th onClick={() => { setSortField("totalCredit"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Credit <SortIcon field="totalCredit" /></th><th className="round-top-right-corner" onClick={() => { setSortField("netBalance"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Net Balance <SortIcon field="netBalance" /></th></tr></thead>
-        <tbody>
-          {sorted.map((row) => <tr key={row.accountCode} className="td-row"><td><strong>{row.accountCode}</strong></td><td>{row.accountName}</td><td>{row.accountType}</td><td>{fundId ? fmt(row.totalDebit) : formatPlainNumber(Number(row.totalDebit || 0))}</td><td>{fundId ? fmt(row.totalCredit) : formatPlainNumber(Number(row.totalCredit || 0))}</td><td>{fundId ? fmt(row.netBalance) : formatPlainNumber(Number(row.netBalance || 0))}</td></tr>)}
-          {sorted.length === 0 && <tr><td colSpan={6} className="no-results">{loading ? "Loading..." : "No results found"}</td></tr>}
-        </tbody>
-        <tfoot><tr><td colSpan={3} style={{ fontWeight: 700 }}>Totals</td><td style={{ fontWeight: 700 }}>{totalDebitDisplay}</td><td style={{ fontWeight: 700 }}>{totalCreditDisplay}</td><td style={{ fontWeight: 700 }}>{netBalanceDisplay}</td></tr></tfoot>
-      </table>
     </div>
   );
 }

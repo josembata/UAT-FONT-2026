@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
 import { FaFlagCheckered, FaPauseCircle, FaPlayCircle, FaProjectDiagram, FaSkullCrossbones, FaStopCircle } from "react-icons/fa";
+import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
+import { RiDeleteBin5Line } from "react-icons/ri";
 import useFunds from "../../../hooks/funds/useFunds";
 import type { Fund, CreateFundDTO, FundLifecycleAction, FundLifecycleEvent } from "../../../hooks/funds/useFunds";
 import useCurrencies from "../../../hooks/master_setup/useCurrencies";
 import { api } from "../../../../../config/api";
+import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../DataTable";
+import { CreateButton } from "../CreateButton";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -102,23 +103,8 @@ export default function FundsForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<"fundCode" | "fundName" | "fundType" | "fundStatus">("fundName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
-
-  const handleSortClick = (field: "fundCode" | "fundName" | "fundType" | "fundStatus") => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: "fundCode" | "fundName" | "fundType" | "fundStatus" }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
 
   const filteredData = params.funds.filter((row) => {
     const text = [row.fundCode, row.fundName, row.shortName || "", row.fundType, row.fundStatus].join(" ").toLowerCase();
@@ -127,81 +113,122 @@ function Data({ params }: DataProps) {
     return matchesSearch && matchesStatus;
   });
 
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = a[sortField];
-    const bValue = b[sortField];
-    return sortDirection === "asc" ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
-  });
-
   const totalCount = params.funds.length;
   const visibleCount = filteredData.length;
   const activeCount = params.funds.filter((f) => f.fundStatus === "ACTIVE").length;
+  const rows = filteredData.map((row) => ({
+    ...row,
+    currencyCode: row.baseCurrency?.currencyCode || "-",
+    isSelected: params.selectedFundId === row.id,
+  }));
+
+  const columns: Column<typeof rows[number]>[] = [
+    {
+      key: "fundCode",
+      label: "Code",
+      sortable: true,
+      width: "130px",
+      render: (value, row) => (
+        <button
+          type="button"
+          className={`font-semibold ${row.isSelected ? "text-[var(--color-teal-500)]" : "text-[var(--color-ink-950)]"}`}
+          onClick={() => params.onSelect(row)}
+        >
+          {value}
+        </button>
+      ),
+    },
+    {
+      key: "fundName",
+      label: "Fund",
+      sortable: true,
+      render: (value, row) => (
+        <div>
+          <button
+            type="button"
+            className={`text-left font-semibold ${row.isSelected ? "text-[var(--color-teal-500)]" : "text-[var(--color-ink-950)]"}`}
+            onClick={() => params.onSelect(row)}
+          >
+            {value}
+          </button>
+          <div className="mt-1 text-xs text-[var(--color-slate-500)]">{row.shortName || "No short name"}</div>
+        </div>
+      ),
+    },
+    { key: "fundType", label: "Type", sortable: true },
+    { key: "currencyCode", label: "Currency", sortable: true, width: "120px" },
+    {
+      key: "fundStatus",
+      label: "Status",
+      sortable: true,
+      width: "140px",
+      render: (value) => <Badge variant={String(value).toUpperCase() === "ACTIVE" ? "success" : "warning"}>{value}</Badge>,
+    },
+    {
+      key: "id",
+      label: "Actions",
+      width: "210px",
+      align: "right",
+      render: (_, row) => (
+        <div className="flex flex-wrap justify-end gap-2">
+          {String(row.fundStatus).toUpperCase() !== "ACTIVE" && (
+            <button
+              type="button"
+              className="rounded-[14px] border border-[rgba(10,110,95,0.14)] bg-[rgba(10,110,95,0.08)] px-3 py-2 text-xs font-semibold text-[#0a6e5f] transition-colors hover:bg-[rgba(10,110,95,0.12)]"
+              onClick={() => params.onApprove(row.id)}
+            >
+              Approve
+            </button>
+          )}
+          <button
+            type="button"
+            className="rounded-[14px] bg-[linear-gradient(135deg,#0d3b66,#1f7a8c)] p-2.5 text-white shadow-[0_8px_18px_rgba(13,59,102,0.14)] transition-all hover:-translate-y-0.5"
+            title="Edit"
+            onClick={() => params.onEdit(row)}
+          >
+            <HiOutlinePencilSquare />
+          </button>
+          <button
+            type="button"
+            className="rounded-[14px] bg-[linear-gradient(135deg,#8f2d56,#c73e1d)] p-2.5 text-white shadow-[0_8px_18px_rgba(143,45,86,0.13)] transition-all hover:-translate-y-0.5"
+            title="Delete"
+            onClick={() => params.onDelete(row.id)}
+          >
+            <RiDeleteBin5Line />
+          </button>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Funds Database</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} of {totalCount} Funds</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <div className="table-search">
-            <input type="text" placeholder="Search funds..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-          </div>
+      <TableContainer
+        title="Funds Database"
+        subtitle="Portfolio Management"
+        stats={
+          <StatsPill>
+            <ImStatsBars className="h-4 w-4 text-[var(--color-gold-500)]" />
+            <span className="text-sm font-semibold">{visibleCount} of {totalCount} Funds</span>
+          </StatsPill>
+        }
+        actions={
+          <>
+            <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search funds..." />
+            <CreateButton onClick={() => params.setForm(true)}>New Fund</CreateButton>
+          </>
+        }
+      >
+        <div className="mb-4 flex flex-wrap gap-2">
+          <button onClick={() => setFilterStatus("all")} className={filterStatus === "all" ? "submit pbColor lColor1" : "submit"} style={{ width: "auto", padding: "10px 16px", fontSize: "13px" }}>
+            All ({totalCount})
+          </button>
+          <button onClick={() => setFilterStatus("ACTIVE")} className={filterStatus === "ACTIVE" ? "submit pbColor lColor1" : "submit"} style={{ width: "auto", padding: "10px 16px", fontSize: "13px" }}>
+            Active ({activeCount})
+          </button>
         </div>
-      </div>
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px" }}>
-        <button onClick={() => setFilterStatus("all")} className={filterStatus === "all" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>
-          All ({totalCount})
-        </button>
-        <button onClick={() => setFilterStatus("ACTIVE")} className={filterStatus === "ACTIVE" ? "submit pbColor lColor1" : "submit"} style={{ padding: "6px 15px", fontSize: "13px" }}>
-          Active ({activeCount})
-        </button>
-      </div>
-
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("fundCode")}>Code <SortIcon field="fundCode" /></th>
-            <th onClick={() => handleSortClick("fundName")}>Name <SortIcon field="fundName" /></th>
-            <th onClick={() => handleSortClick("fundType")}>Type <SortIcon field="fundType" /></th>
-            <th>Currency</th>
-            <th onClick={() => handleSortClick("fundStatus")}>Status <SortIcon field="fundStatus" /></th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row" onClick={() => params.onSelect(row)} style={params.selectedFundId === row.id ? { backgroundColor: "#eff6ff" } : undefined}>
-              <td><strong>{row.fundCode}</strong></td>
-              <td>{row.fundName}</td>
-              <td>{row.fundType}</td>
-              <td>{row.baseCurrency?.currencyCode || "-"}</td>
-              <td><span className={row.fundStatus === "ACTIVE" ? "is-active" : "is-deactive"}>{row.fundStatus}</span></td>
-              <td>
-                <div className="actions-column" style={{ gap: "6px" }}>
-                  {String(row.fundStatus).toUpperCase() !== "ACTIVE" && (
-                    <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onApprove(row.id)}>Approve</button>
-                  )}
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span>
-                  <span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && (
-            <tr>
-              <td colSpan={6} className="no-results">{params.loading ? "Loading..." : "No results found"}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+        <DataTable data={rows} columns={columns} rowKey="id" loading={params.loading} emptyMessage="No funds found" />
+      </TableContainer>
     </div>
   );
 }
@@ -392,76 +419,97 @@ function Form({ params, editingFund, onCreate, onUpdate, currencies }: FormExten
     }
   };
 
-  return (
-    <section
-      style={
-        params.form
-          ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" }
-          : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-      }
-    >
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingFund ? "Edit Fund" : "Create New Fund"}</h3>
+  if (!params.form) return null;
 
-        <div className="formRow">
-          <label className="label">Fund Code *</label>
-          <input name="fundCode" value={formData.fundCode} onChange={handleChange} className="input dbColor" />
-          <button type="button" className="submit pbColor lColor1" onClick={() => void handleGenerateFundCode()} disabled={isSubmitting || isGeneratingCode} style={{ marginLeft: "10px", minWidth: "140px" }}>
-            {isGeneratingCode ? "Generating..." : "Generate Code"}
+  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
+      {children}
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
+  return (
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 21h18" />
+                <path d="M5 21V7l7-4 7 4v14" />
+              </svg>
+            </div>
+            <div>
+              <div className="inv-modal-title">{editingFund ? "Edit Fund" : "New Fund"}</div>
+              <div className="inv-modal-subtitle">{editingFund ? `Updating ${editingFund.fundCode}` : "Create and configure a fund profile"}</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={() => params.setForm(false)}>×</button>
+        </div>
+
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Core Identity</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-form-col-span-2">
+                <F label="Fund Code" req error={errors.fundCode}>
+                  <div className="inv-code-wrap">
+                    <input name="fundCode" value={formData.fundCode} onChange={handleChange} className={`inv-input${errors.fundCode ? " inv-input-error" : ""}`} />
+                    <button type="button" className="inv-btn-generate" onClick={() => void handleGenerateFundCode()} disabled={isSubmitting || isGeneratingCode}>
+                      {isGeneratingCode ? "..." : "Generate"}
+                    </button>
+                  </div>
+                </F>
+              </div>
+              <F label="Fund Name" req error={errors.fundName}><input name="fundName" value={formData.fundName} onChange={handleChange} className={`inv-input${errors.fundName ? " inv-input-error" : ""}`} /></F>
+              <F label="Short Name"><input name="shortName" value={formData.shortName} onChange={handleChange} className="inv-input" /></F>
+              <F label="Fund Type" req error={errors.fundType}><input name="fundType" value={formData.fundType} onChange={handleChange} className={`inv-input${errors.fundType ? " inv-input-error" : ""}`} /></F>
+              <F label="Base Currency" req error={errors.baseCurrencyId}><select name="baseCurrencyId" value={formData.baseCurrencyId} onChange={handleChange} className={`inv-select${errors.baseCurrencyId ? " inv-input-error" : ""}`}><option value="">Select currency...</option>{currencies.map((c) => <option key={c.id} value={c.id}>{c.code} - {c.name}</option>)}</select></F>
+              <F label="Inception Date" req error={errors.inceptionDate}><input type="date" name="inceptionDate" value={formData.inceptionDate} onChange={handleChange} className={`inv-input${errors.inceptionDate ? " inv-input-error" : ""}`} /></F>
+              <F label="Lifecycle Status"><div className="inv-auto-badge"><div className="inv-auto-badge-dot" />{formData.fundStatus}</div></F>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Dealing Rules</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <F label="Minimum Subscription"><input type="number" step="0.01" name="minimumSubscriptionAmount" value={formData.minimumSubscriptionAmount} onChange={handleChange} className="inv-input" /></F>
+              <F label="Minimum Redemption Units"><input type="number" step="0.000001" name="minimumRedemptionUnits" value={formData.minimumRedemptionUnits} onChange={handleChange} className="inv-input" /></F>
+              <F label="NAV Decimal Places"><input type="number" min="0" max="10" name="navDecimalPlaces" value={formData.navDecimalPlaces} onChange={handleChange} className="inv-input" /></F>
+              <F label="Unit Decimal Places"><input type="number" min="0" max="10" name="unitDecimalPlaces" value={formData.unitDecimalPlaces} onChange={handleChange} className="inv-input" /></F>
+              <F label="Management Fee Rate"><input type="number" step="0.000001" name="managementFeeRate" value={formData.managementFeeRate} onChange={handleChange} className="inv-input" /></F>
+              <F label="Performance Fee Rate"><input type="number" step="0.000001" name="performanceFeeRate" value={formData.performanceFeeRate} onChange={handleChange} className="inv-input" /></F>
+            </div>
+            <div className="inv-checkbox-group" style={{ padding: "10px 14px", background: "var(--inv-ink-50)", borderRadius: "var(--inv-r-sm)", border: "1px solid var(--inv-border)", marginTop: 12 }}>
+              <label className="inv-checkbox-label"><input type="checkbox" name="isShariahCompliant" checked={formData.isShariahCompliant} onChange={handleChange} />Shariah Compliant</label>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Service Providers</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <F label="Trustee Name"><input name="trusteeName" value={formData.trusteeName} onChange={handleChange} className="inv-input" /></F>
+              <F label="Custodian Name"><input name="custodianName" value={formData.custodianName} onChange={handleChange} className="inv-input" /></F>
+              <F label="Registrar Name"><input name="registrarName" value={formData.registrarName} onChange={handleChange} className="inv-input" /></F>
+              <F label="Auditor Name"><input name="auditorName" value={formData.auditorName} onChange={handleChange} className="inv-input" /></F>
+              <div className="inv-form-col-span-2"><F label="External Reference"><input name="externalReference" value={formData.externalReference} onChange={handleChange} className="inv-input" /></F></div>
+            </div>
+          </div>
+
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">✓</span>
+            {isSubmitting ? (editingFund ? "Updating..." : "Creating...") : (editingFund ? "Update Fund" : "Create Fund")}
           </button>
         </div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.fundCode && <span className="error">{errors.fundCode}</span>}</div>
-
-        <div className="formRow"><label className="label">Fund Name *</label><input name="fundName" value={formData.fundName} onChange={handleChange} className="input dbColor" /></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.fundName && <span className="error">{errors.fundName}</span>}</div>
-
-        <div className="formRow"><label className="label">Short Name</label><input name="shortName" value={formData.shortName} onChange={handleChange} className="input dbColor" /></div>
-
-        <div className="formRow"><label className="label">Fund Type *</label><input name="fundType" value={formData.fundType} onChange={handleChange} className="input dbColor" /></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.fundType && <span className="error">{errors.fundType}</span>}</div>
-
-        <div className="formRow">
-          <label className="label">Base Currency *</label>
-          <select name="baseCurrencyId" value={formData.baseCurrencyId} onChange={handleChange} className="select dbColor">
-            <option value="">Select currency</option>
-            {currencies.map((c) => <option key={c.id} value={c.id}>{c.code} - {c.name}</option>)}
-          </select>
-        </div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.baseCurrencyId && <span className="error">{errors.baseCurrencyId}</span>}</div>
-
-        <div className="formRow"><label className="label">Inception Date *</label><input type="date" name="inceptionDate" value={formData.inceptionDate} onChange={handleChange} className="input dbColor" /></div>
-        <div style={{ width: "100%", display: "flex" }}>{errors.inceptionDate && <span className="error">{errors.inceptionDate}</span>}</div>
-
-        <div className="formRow"><label className="label">Lifecycle Status</label><input name="fundStatus" value={formData.fundStatus} onChange={handleChange} className="input dbColor" disabled /></div>
-
-        <div className="formRow"><label className="label">Minimum Subscription</label><input type="number" step="0.01" name="minimumSubscriptionAmount" value={formData.minimumSubscriptionAmount} onChange={handleChange} className="input dbColor" /></div>
-  <div className="formRow"><label className="label">Minimum Redemption Units</label><input type="number" step="0.000001" name="minimumRedemptionUnits" value={formData.minimumRedemptionUnits} onChange={handleChange} className="input dbColor" /></div>
-  <div className="formRow"><label className="label">NAV Decimal Places</label><input type="number" min="0" max="10" name="navDecimalPlaces" value={formData.navDecimalPlaces} onChange={handleChange} className="input dbColor" /></div>
-  <div className="formRow"><label className="label">Unit Decimal Places</label><input type="number" min="0" max="10" name="unitDecimalPlaces" value={formData.unitDecimalPlaces} onChange={handleChange} className="input dbColor" /></div>
-        <div className="formRow"><label className="label">Management Fee Rate</label><input type="number" step="0.000001" name="managementFeeRate" value={formData.managementFeeRate} onChange={handleChange} className="input dbColor" /></div>
-        <div className="formRow"><label className="label">Performance Fee Rate</label><input type="number" step="0.000001" name="performanceFeeRate" value={formData.performanceFeeRate} onChange={handleChange} className="input dbColor" /></div>
-        <div className="formRow"><label className="label">Shariah Compliant</label><input type="checkbox" name="isShariahCompliant" checked={formData.isShariahCompliant} onChange={handleChange} className="checkbox" /></div>
-
-  <div className="formRow"><label className="label">Trustee Name</label><input name="trusteeName" value={formData.trusteeName} onChange={handleChange} className="input dbColor" /></div>
-  <div className="formRow"><label className="label">Custodian Name</label><input name="custodianName" value={formData.custodianName} onChange={handleChange} className="input dbColor" /></div>
-  <div className="formRow"><label className="label">Registrar Name</label><input name="registrarName" value={formData.registrarName} onChange={handleChange} className="input dbColor" /></div>
-  <div className="formRow"><label className="label">Auditor Name</label><input name="auditorName" value={formData.auditorName} onChange={handleChange} className="input dbColor" /></div>
-  <div className="formRow"><label className="label">External Reference</label><input name="externalReference" value={formData.externalReference} onChange={handleChange} className="input dbColor" /></div>
-
-        {errors.submit && <div style={{ width: "100%", display: "flex" }}><span className="error">{errors.submit}</span></div>}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? (editingFund ? "Updating..." : "Creating...") : (editingFund ? "Update Fund" : "Create Fund")}</button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
-        </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
-    </section>
+      </div>
+    </div>
   );
-}
-
-function Button({ params }: FormProps) {
-  return <button onClick={() => params.setForm(true)} className="submit-btn">Create Fund</button>;
 }
 
 function LifecyclePanel({
@@ -632,6 +680,3 @@ function availableLifecycleActions(status: string): FundLifecycleAction[] {
       return ["LAUNCH"];
   }
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

@@ -1,12 +1,9 @@
 import { useState, useEffect } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
 import useCurrencies from "../../../hooks/master_setup/useCurrencies";
 import type { Currency, CreateCurrencyDTO } from "../../../hooks/master_setup/useCurrencies";
-import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
-import { DataTable, TableContainer, SearchInput, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
+import { DataTable, Pagination, Badge, type Column } from "../DataTable";
 
 interface FormProps {
   params: {
@@ -34,24 +31,6 @@ interface DataProps {
     onPageSizeChange: (size: number) => void;
   };
 }
-
-const showTransitionAnime: React.CSSProperties = {
-  position: "fixed",
-  top: "0px",
-  left: "0px",
-  opacity: 1,
-  pointerEvents: "auto",
-  transition: "all 0.3s ease-out",
-};
-
-const hideTransitionAnime: React.CSSProperties = {
-  position: "fixed",
-  top: "500px",
-  left: "50px",
-  opacity: 0,
-  pointerEvents: "none",
-  transition: "all 0.3s ease-out",
-};
 
 export default function CurrenciesForm() {
   const { 
@@ -101,16 +80,6 @@ export default function CurrenciesForm() {
     setForm(true);
   };
 
-  if (loading && currencies.length === 0) {
-    return (
-      <div className="table-container">
-        <div style={{ textAlign: 'center', padding: '40px' }}>
-          <p>Loading currencies...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div style={{ position: "relative" }}>
       <Data 
@@ -156,40 +125,54 @@ function Data({ params }: DataProps) {
     { key: 'isActive', label: 'Status', sortable: true, width: '120px', render: (value) => <Badge variant={value ? 'success' : 'danger'}>{value ? 'Active' : 'Inactive'}</Badge> },
   ];
 
+  const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
   return (
-    <div className="p-0">
-      <TableContainer
-        title="Currencies Database"
-        stats={
-          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
-            <ImStatsBars className="h-4 w-4" />
-            <span className="text-sm font-semibold">{params.currencies.length} on this page of {params.pagination.totalElements} Currencies</span>
-          </div>
-        }
-        actions={
-          <>
-            <SearchInput value={params.query} onChange={params.setQuery} placeholder="Search currencies..." />
-            <RefreshButton onClick={params.onRefresh} />
-            <CreateButton onClick={params.onOpenCreate}>Create Currency</CreateButton>
-          </>
-        }
-      >
-        <div className="mb-4 flex gap-2">
-          <button onClick={() => params.setFilterStatus("all")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "all" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>All</button>
-          <button onClick={() => params.setFilterStatus("active")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "active" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>Active</button>
-          <button onClick={() => params.setFilterStatus("inactive")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "inactive" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>Inactive</button>
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Currencies</div>
+          <div className="inv-toolbar-sub">Master Setup</div>
         </div>
-        <DataTable
-          data={params.currencies}
-          columns={columns}
-          rowKey="id"
-          loading={params.loading}
-          onEdit={params.onEdit}
-          onDelete={(row) => params.onDelete(row.id)}
-          emptyMessage="No currencies found"
-        />
-        <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
-      </TableContainer>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{params.currencies.length} / {params.pagination.totalElements}</span>
+          </div>
+          <div className="inv-search-wrap">
+            <input className="inv-search" value={params.query} onChange={(e) => params.setQuery(e.target.value)} placeholder="Search currencies..." />
+          </div>
+          <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
+            <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
+          </button>
+          <button type="button" className="inv-btn-create" onClick={params.onOpenCreate}>
+            <span className="inv-btn-create-icon">+</span>
+            Create Currency
+          </button>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 18px", flexWrap: "wrap" }}>
+        <button type="button" onClick={() => params.setFilterStatus("all")} className="inv-action-btn inv-action-btn-primary" style={{ opacity: params.filterStatus === "all" ? 1 : 0.75 }}>All</button>
+        <button type="button" onClick={() => params.setFilterStatus("active")} className="inv-action-btn inv-action-btn-success" style={{ opacity: params.filterStatus === "active" ? 1 : 0.75 }}>Active</button>
+        <button type="button" onClick={() => params.setFilterStatus("inactive")} className="inv-action-btn inv-action-btn-danger" style={{ opacity: params.filterStatus === "inactive" ? 1 : 0.75 }}>Inactive</button>
+      </div>
+      <DataTable
+        data={params.currencies}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={params.pagination.page * params.pagination.size + 1}
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No currencies found"
+      />
+      <Pagination
+        currentPage={params.pagination.page + 1}
+        totalPages={totalPages}
+        pageSize={params.pagination.size}
+        totalItems={params.pagination.totalElements}
+        onPageChange={(page) => params.onPageChange(page - 1)}
+        onPageSizeChange={params.onPageSizeChange}
+      />
     </div>
   );
 }
@@ -309,129 +292,66 @@ function Form({ params, onSave, editingCurrency, setEditingCurrency }: FormExten
     }
   };
 
+  if (!params.form) return null;
   return (
-    <section style={
-      params.form
-        ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" }
-        : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-    }>
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: '20px', textAlign: 'center', color: '#333' }}>
-          {editingCurrency ? 'Edit Currency' : 'Add New Currency'}
-        </h3>
-
-        <div className="formRow">
-          <label className="label">Currency Code *</label>
-          <input 
-            name="currencyCode" 
-            value={formData.currencyCode} 
-            onChange={handleChange} 
-            className="input dbColor" 
-            maxLength={3}
-            placeholder="e.g., USD"
-            style={{ textTransform: 'uppercase' }}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.currencyCode && <span className="error">{errors.currencyCode}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Currency Name *</label>
-          <input 
-            name="currencyName" 
-            value={formData.currencyName} 
-            onChange={handleChange} 
-            className="input dbColor"
-            placeholder="e.g., US Dollar"
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.currencyName && <span className="error">{errors.currencyName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Symbol</label>
-          <input 
-            name="symbol" 
-            value={formData.symbol} 
-            onChange={handleChange} 
-            className="input dbColor"
-            placeholder="e.g., $"
-            maxLength={10}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.symbol && <span className="error">{errors.symbol}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Decimal Places *</label>
-          <select 
-            name="decimalPlaces" 
-            value={formData.decimalPlaces} 
-            onChange={handleChange} 
-            className="select dbColor"
-            disabled={isSubmitting}
-          >
-            <option value="0">0</option>
-            <option value="1">1</option>
-            <option value="2">2 (Standard)</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-            <option value="6">6</option>
-          </select>
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.decimalPlaces && <span className="error">{errors.decimalPlaces}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Is Active</label>
-          <input 
-            type="checkbox" 
-            name="isActive" 
-            checked={formData.isActive} 
-            onChange={handleChange}
-            className="checkbox"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        {errors.submit && (
-          <div style={{ width: "100%", display: 'flex', marginBottom: '10px' }}>
-            <span className="error">{errors.submit}</span>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { setEditingCurrency(null); params.setForm(false); } }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingCurrency ? "Edit Currency" : "New Currency"}</div>
+              <div className="inv-modal-subtitle">Register currency identity, symbol precision, and active state.</div>
+            </div>
           </div>
-        )}
-
-        <div className="formRowSubmit">
-          <button 
-            type="button" 
-            className="submit pbColor lColor1" 
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? 'Saving...' : (editingCurrency ? 'Update Currency' : 'Create Currency')}
-          </button>
-
-          <button 
-            type="button" 
-            className="submit lColor1 cancel-button" 
-            onClick={() => { setEditingCurrency(null); params.setForm(false); }}
-            disabled={isSubmitting}
-          >
-            Cancel
+          <button className="inv-modal-close" onClick={() => { setEditingCurrency(null); params.setForm(false); }}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Currency Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Currency Code</label>
+                <input name="currencyCode" value={formData.currencyCode} onChange={handleChange} className={`inv-input${errors.currencyCode ? " inv-input-error" : ""}`} maxLength={3} placeholder="e.g., USD" style={{ textTransform: "uppercase" }} disabled={isSubmitting} />
+                {errors.currencyCode && <span className="inv-error-msg">{errors.currencyCode}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Currency Name</label>
+                <input name="currencyName" value={formData.currencyName} onChange={handleChange} className={`inv-input${errors.currencyName ? " inv-input-error" : ""}`} placeholder="e.g., US Dollar" disabled={isSubmitting} />
+                {errors.currencyName && <span className="inv-error-msg">{errors.currencyName}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">Symbol</label>
+                <input name="symbol" value={formData.symbol} onChange={handleChange} className={`inv-input${errors.symbol ? " inv-input-error" : ""}`} placeholder="e.g., $" maxLength={10} disabled={isSubmitting} />
+                {errors.symbol && <span className="inv-error-msg">{errors.symbol}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Decimal Places</label>
+                <select name="decimalPlaces" value={formData.decimalPlaces} onChange={handleChange} className={`inv-select${errors.decimalPlaces ? " inv-input-error" : ""}`} disabled={isSubmitting}>
+                  <option value="0">0</option>
+                  <option value="1">1</option>
+                  <option value="2">2 (Standard)</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                </select>
+                {errors.decimalPlaces && <span className="inv-error-msg">{errors.decimalPlaces}</span>}
+              </div>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input type="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} disabled={isSubmitting} />Currency is active</label>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => { setEditingCurrency(null); params.setForm(false); }} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? "Saving..." : (editingCurrency ? "Update Currency" : "Create Currency")}
           </button>
         </div>
-      </form>
-
-      <div onClick={() => { setEditingCurrency(null); params.setForm(false); }}>
-        <Overlay />
       </div>
-    </section>
+    </div>
   );
 }

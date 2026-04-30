@@ -1,5 +1,4 @@
 import { useState } from "react";
-import Overlay from "../overlay";
 import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
 import '../table.css';
 import { RiDeleteBin5Line } from "react-icons/ri";
@@ -462,118 +461,85 @@ function Form({ params }: FormProps) {
     params.setForm(false);
   };
 
+  if (!params.form) return null;
+
+  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
+      {children}
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
   return (
-    <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}>
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: '20px', textAlign: 'center', color: '#333' }}>
-          <FaChartPie style={{ marginRight: '8px' }} />
-          Add Shariah-Compliant Investment
-        </h3>
-
-        <div className="form-section-title">Instrument Details</div>
-        
-        <div className="formRow">
-          <label className="label">Instrument Name *</label>
-          <input className="input dbColor" name="instrument_name" value={formData.instrument_name} onChange={handleChange} placeholder="e.g., Sukuk Al Ijara 2024" />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>{errors.instrument_name && <span className="error">{errors.instrument_name}</span>}</div>
-
-        <div className="formRow">
-          <label className="label">Instrument Type *</label>
-          <select className="select dbColor" name="instrument_type" value={formData.instrument_type} onChange={handleChange}>
-            <option value="">Select Type</option>
-            {instrumentTypes.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>{errors.instrument_type && <span className="error">{errors.instrument_type}</span>}</div>
-
-        <div className="formRow">
-          <label className="label">Issuer *</label>
-          <input className="input dbColor" name="issuer" value={formData.issuer} onChange={handleChange} placeholder="e.g., Islamic Development Bank" />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>{errors.issuer && <span className="error">{errors.issuer}</span>}</div>
-
-        <div className="form-section-title">Investment Details</div>
-
-        <div className="formRow">
-          <label className="label">Fund *</label>
-          <select className="select dbColor" name="fund_id" value={formData.fund_id} onChange={handleChange}>
-            <option value="">Select Fund</option>
-            {sampleFunds.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>{errors.fund_id && <span className="error">{errors.fund_id}</span>}</div>
-
-        <div className="formRow">
-          <label className="label">Purchase Date *</label>
-          <input type="date" className="input dbColor" name="purchase_date" value={formData.purchase_date} onChange={handleChange} />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>{errors.purchase_date && <span className="error">{errors.purchase_date}</span>}</div>
-
-        <div className="formRow">
-          <label className="label">Purchase Amount *</label>
-          <input type="number" className="input dbColor" name="purchase_amount" value={formData.purchase_amount} onChange={handleChange} min="0" step="0.01" placeholder="0.00" />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>{errors.purchase_amount && <span className="error">{errors.purchase_amount}</span>}</div>
-
-        <div className="formRow">
-          <label className="label">Maturity Date</label>
-          <input type="date" className="input dbColor" name="maturity_date" value={formData.maturity_date} onChange={handleChange} />
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon"><FaChartPie /></div>
+            <div>
+              <div className="inv-modal-title">New Shariah-Compliant Investment</div>
+              <div className="inv-modal-subtitle">Capture instrument details, valuation, and compliance evidence</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={() => params.setForm(false)}>×</button>
         </div>
 
-        <div className="formRow">
-          <label className="label">Expected Return Rate (%)</label>
-          <input type="number" className="input dbColor" name="expected_return_rate" value={formData.expected_return_rate} onChange={handleChange} min="0" step="0.01" placeholder="0.00" />
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Instrument Details</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-form-col-span-2"><F label="Instrument Name" req error={errors.instrument_name}><input className={`inv-input${errors.instrument_name ? " inv-input-error" : ""}`} name="instrument_name" value={formData.instrument_name} onChange={handleChange} placeholder="e.g., Sukuk Al Ijara 2024" /></F></div>
+              <F label="Instrument Type" req error={errors.instrument_type}><select className={`inv-select${errors.instrument_type ? " inv-input-error" : ""}`} name="instrument_type" value={formData.instrument_type} onChange={handleChange}><option value="">Select type...</option>{instrumentTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></F>
+              <F label="Issuer" req error={errors.issuer}><input className={`inv-input${errors.issuer ? " inv-input-error" : ""}`} name="issuer" value={formData.issuer} onChange={handleChange} placeholder="e.g., Islamic Development Bank" /></F>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Investment Details</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <F label="Fund" req error={errors.fund_id}><select className={`inv-select${errors.fund_id ? " inv-input-error" : ""}`} name="fund_id" value={formData.fund_id} onChange={handleChange}><option value="">Select fund...</option>{sampleFunds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></F>
+              <F label="Purchase Date" req error={errors.purchase_date}><input type="date" className={`inv-input${errors.purchase_date ? " inv-input-error" : ""}`} name="purchase_date" value={formData.purchase_date} onChange={handleChange} /></F>
+              <F label="Purchase Amount" req error={errors.purchase_amount}><input type="number" className={`inv-input${errors.purchase_amount ? " inv-input-error" : ""}`} name="purchase_amount" value={formData.purchase_amount} onChange={handleChange} min="0" step="0.01" placeholder="0.00" /></F>
+              <F label="Maturity Date"><input type="date" className="inv-input" name="maturity_date" value={formData.maturity_date} onChange={handleChange} /></F>
+              <F label="Expected Return Rate (%)"><input type="number" className="inv-input" name="expected_return_rate" value={formData.expected_return_rate} onChange={handleChange} min="0" step="0.01" placeholder="0.00" /></F>
+              <F label="Current Valuation"><input type="number" className="inv-input" name="current_valuation" value={formData.current_valuation} onChange={handleChange} min="0" step="0.01" placeholder="0.00" /></F>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Shariah Compliance</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-form-col-span-2">
+                <div className="inv-checkbox-group" style={{ padding: "10px 14px", background: "var(--inv-ink-50)", borderRadius: "var(--inv-r-sm)", border: "1px solid var(--inv-border)" }}>
+                  <label className="inv-checkbox-label"><input type="checkbox" name="shariah_compliant" checked={formData.shariah_compliant} onChange={handleChange} />Shariah compliant</label>
+                </div>
+              </div>
+              <div className="inv-form-col-span-2"><F label="Certificate Number" req error={errors.shariah_certificate}><input className={`inv-input${errors.shariah_certificate ? " inv-input-error" : ""}`} name="shariah_certificate" value={formData.shariah_certificate} onChange={handleChange} placeholder="e.g., SC-2024-001" /></F></div>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Additional Information</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <F label="Status"><select className="inv-select" name="investment_status" value={formData.investment_status} onChange={handleChange}><option value="ACTIVE">Active</option><option value="MATURED">Matured</option><option value="SOLD">Sold</option><option value="IMPAIRED">Impaired</option></select></F>
+              <div className="inv-form-col-span-2"><F label="Remarks"><textarea className="inv-textarea" name="remarks" value={formData.remarks} onChange={handleChange} rows={3} placeholder="Additional notes..." /></F></div>
+            </div>
+          </div>
         </div>
 
-        <div className="formRow">
-          <label className="label">Current Valuation</label>
-          <input type="number" className="input dbColor" name="current_valuation" value={formData.current_valuation} onChange={handleChange} min="0" step="0.01" placeholder="0.00" />
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)}>Cancel</button>
+          <button className="inv-btn-submit" type="button" onClick={handleSubmit}>
+            <span className="inv-btn-submit-accent">✓</span>
+            Add Investment
+          </button>
         </div>
-
-        <div className="form-section-title">Shariah Compliance (Required)</div>
-
-        <div className="formRow">
-          <label className="label">Shariah Compliant</label>
-          <input type="checkbox" name="shariah_compliant" checked={formData.shariah_compliant} onChange={handleChange} className="checkbox" />
-        </div>
-
-        <div className="formRow">
-          <label className="label">Certificate Number *</label>
-          <input className="input dbColor" name="shariah_certificate" value={formData.shariah_certificate} onChange={handleChange} placeholder="e.g., SC-2024-001" />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>{errors.shariah_certificate && <span className="error">{errors.shariah_certificate}</span>}</div>
-
-        <div className="form-section-title">Additional Information</div>
-
-        <div className="formRow">
-          <label className="label">Status</label>
-          <select className="select dbColor" name="investment_status" value={formData.investment_status} onChange={handleChange}>
-            <option value="ACTIVE">Active</option>
-            <option value="MATURED">Matured</option>
-            <option value="SOLD">Sold</option>
-            <option value="IMPAIRED">Impaired</option>
-          </select>
-        </div>
-
-        <div className="formRow">
-          <label className="label">Remarks</label>
-          <textarea className="input dbColor" name="remarks" value={formData.remarks} onChange={handleChange} rows={3} placeholder="Additional notes..." />
-        </div>
-
-        <div className="formRowSubmit">
-          <button className="submit pbColor lColor1" type="button" onClick={handleSubmit}>Add Investment</button>
-          <button className="submit lColor1 cancel-button" type="button" onClick={() => params.setForm(false)}>Cancel</button>
-        </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
-    </section>
+      </div>
+    </div>
   );
 }
 
 function Button({ params }: FormProps) {
   return <button onClick={() => params.setForm(!params.form)} className="submit-btn"><FaPlus style={{ marginRight: '6px' }} />Add Investment</button>;
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

@@ -10,6 +10,7 @@ import useAdvancedManagementReporting, {
   type RegulatorSubmissionRow,
 } from "../../../hooks/account_journal/useAdvancedManagementReporting";
 import "../table.css";
+import { SearchInput, StatsPill, TableContainer } from "../shared/DataTable";
 
 const CARD_STYLES = ["#0f172a", "#991b1b", "#1d4ed8", "#92400e", "#065f46"];
 
@@ -21,6 +22,7 @@ export default function ManagementRegulatoryReporting() {
   const [fromDate, setFromDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth() - 6, 1).toISOString().slice(0, 10));
   const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [selectedFundCode, setSelectedFundCode] = useState("ALL");
+  const [quickSearch, setQuickSearch] = useState("");
 
   useEffect(() => {
     void fetchFunds();
@@ -50,16 +52,27 @@ export default function ManagementRegulatoryReporting() {
   const filteredBoard = useMemo(() => filterByFund(report?.boardPack.rows || [], selectedFundCode), [report?.boardPack.rows, selectedFundCode]);
   const filteredRegulator = useMemo(() => filterByFund(report?.regulatorPack.rows || [], selectedFundCode), [report?.regulatorPack.rows, selectedFundCode]);
   const filteredExpense = useMemo(() => filterByFund(report?.expenseRatioPack.rows || [], selectedFundCode), [report?.expenseRatioPack.rows, selectedFundCode]);
+  const quickLabel = quickSearch.trim().toLowerCase();
+  const includes = (values: Array<string | number | null | undefined>) => values.join(" ").toLowerCase().includes(quickLabel);
+  const genericIncludes = <T extends Record<string, unknown>>(row: T) =>
+    Object.values(row).some((value) => String(value ?? "").toLowerCase().includes(quickLabel));
+  const scopedAum = quickLabel ? filteredAum.filter((row) => includes([row.fundCode, row.fundName, row.navDate])) : filteredAum;
+  const scopedAttribution = quickLabel ? filteredAttribution.filter((row) => includes([row.fundCode, row.dimensionType, row.dimensionLabel])) : filteredAttribution;
+  const scopedIssuer = quickLabel ? filteredIssuerExposure.filter((row) => includes([row.fundCode, row.label])) : filteredIssuerExposure;
+  const scopedCountry = quickLabel ? filteredCountryExposure.filter((row) => includes([row.fundCode, row.label])) : filteredCountryExposure;
+  const scopedSector = quickLabel ? filteredSectorExposure.filter((row) => includes([row.fundCode, row.label])) : filteredSectorExposure;
+  const scopedBoard = quickLabel ? filteredBoard.filter((row) => genericIncludes(row as unknown as Record<string, unknown>)) : filteredBoard;
+  const scopedRegulator = quickLabel ? filteredRegulator.filter((row) => genericIncludes(row as unknown as Record<string, unknown>)) : filteredRegulator;
+  const scopedExpense = quickLabel ? filteredExpense.filter((row) => includes([row.fundCode, row.fundName])) : filteredExpense;
 
   return (
-    <div className="table-container" style={{ display: "grid", gap: 18 }}>
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Management and Regulatory Reporting</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{report?.overview.fundsCovered || 0} Funds in Pack</span></span>
-        </h2>
-        <div className="top-sub-container-right" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+    <div className="inv-table-wrap" style={{ display: "grid", gap: 18 }}>
+      <TableContainer
+        title="Management and Regulatory Reporting"
+        subtitle="Executive pack for AUM, exposure, liquidity, board reporting, and regulator submissions."
+        stats={<StatsPill><ImStatsBars style={{ fontSize: "15px" }} /><span>{report?.overview.fundsCovered || 0} Funds in Pack</span></StatsPill>}
+        actions={<div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <SearchInput value={quickSearch} onChange={setQuickSearch} placeholder="Quick filter visible sections..." />
           <select className="select dbColor" value={fundId} onChange={(event) => setFundId(event.target.value)}>
             <option value="">All Funds</option>
             {funds.map((fund) => (
@@ -72,16 +85,18 @@ export default function ManagementRegulatoryReporting() {
           <button type="button" className="submit pbColor lColor1" style={{ width: "auto", padding: "10px 16px" }} onClick={() => void refresh()}>
             Refresh Pack
           </button>
-        </div>
-      </div>
+        </div>}
+      >
+        <div />
+      </TableContainer>
 
       {error ? <div className="no-results" style={{ color: "#991b1b" }}>{error}</div> : null}
 
       <OverviewCards report={report} />
 
       <section style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(320px, 1fr)", gap: 16 }}>
-        <AumTrendSection rows={filteredAum} loading={loading} />
-        <AttributionSection rows={filteredAttribution} loading={loading} />
+        <AumTrendSection rows={scopedAum} loading={loading} />
+        <AttributionSection rows={scopedAttribution} loading={loading} />
       </section>
 
       <section style={{ border: "1px solid #e2e8f0", borderRadius: 18, padding: 18, backgroundColor: "#ffffff" }}>
@@ -92,9 +107,9 @@ export default function ManagementRegulatoryReporting() {
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
-          <ExposureTable title="Issuer Exposure" rows={filteredIssuerExposure} loading={loading} />
-          <ExposureTable title="Country Exposure" rows={filteredCountryExposure} loading={loading} />
-          <ExposureTable title="Sector Exposure" rows={filteredSectorExposure} loading={loading} />
+          <ExposureTable title="Issuer Exposure" rows={scopedIssuer} loading={loading} />
+          <ExposureTable title="Country Exposure" rows={scopedCountry} loading={loading} />
+          <ExposureTable title="Sector Exposure" rows={scopedSector} loading={loading} />
         </div>
       </section>
 
@@ -104,11 +119,11 @@ export default function ManagementRegulatoryReporting() {
       </section>
 
       <section style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(320px, 1fr)", gap: 16 }}>
-        <ExpenseRatioSection rows={filteredExpense} />
-        <BoardPackSection rows={filteredBoard} />
+        <ExpenseRatioSection rows={scopedExpense} />
+        <BoardPackSection rows={scopedBoard} />
       </section>
 
-      <RegulatorSection rows={filteredRegulator} />
+      <RegulatorSection rows={scopedRegulator} />
     </div>
   );
 }

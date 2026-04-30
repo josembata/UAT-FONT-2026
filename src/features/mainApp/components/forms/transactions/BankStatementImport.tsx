@@ -168,18 +168,18 @@ export default function BankStatementImport() {
   };
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Bank Statement Import</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{filteredRows.length} of {rows.length} Parsed Rows</span>
-          </span>
-        </h2>
+    <div className="inv-table-wrap" style={{ padding: 16 }}>
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Bank Statement Import</div>
+          <div className="inv-toolbar-sub">Transactions Intake</div>
+        </div>
 
-        <div className="top-sub-container-right" style={{ gap: "10px", flexWrap: "wrap" }}>
+        <div className="inv-toolbar-right" style={{ gap: "10px", flexWrap: "wrap" }}>
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{filteredRows.length} of {rows.length} parsed rows</span>
+          </div>
           <button type="button" className="submit-btn" onClick={() => void handleImport()} disabled={isImporting || validRows.length === 0}>{isImporting ? "Importing..." : `Import ${validRows.length} Valid Rows`}</button>
           <div className="table-search"><input type="text" placeholder="Search parsed rows..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} /></div>
         </div>

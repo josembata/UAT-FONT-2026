@@ -1,7 +1,6 @@
-import { useEffect, useState, useMemo } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
+import { useEffect, useState } from "react";
+import { DataTable, TableContainer, SearchInput, Pagination, Badge, StatsPill, type Column } from "../DataTable";
+import { CreateButton } from "../CreateButton";
 import FriendlyErrorModal from "../friendlyErrorModal";
 import { ImStatsBars } from "react-icons/im";
 import useInvestorContacts from "../../../hooks/investor_management/useInvestorContacts";
@@ -46,14 +45,36 @@ export default function InvestorContactsForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof InvestorContact>("contactName");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
-  const SortIcon = ({ field }: { field: keyof InvestorContact }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  const filtered = params.rows.filter((r) => [r.investor?.displayName || "", r.contactName || "", r.designation || "", r.phoneNumber || "", r.email || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase()));
-  const sorted = [...filtered].sort((a, b) => { const av = String(a[sortField] ?? ""); const bv = String(b[sortField] ?? ""); return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av); });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  return <div className="p-0"><div className="top-sub-container-left"><h2 className="heading"><span>Investor Contacts</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{filtered.length} of {params.rows.length} Contacts</span></span></h2><div className="top-sub-container-right"><Button params={{ form: params.form, setForm: params.setForm }} /><div className="table-search"><input type="text" placeholder="Search contacts..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></div></div></div><table className="table"><thead><tr className="th-row"><th className="round-top-left-corner">Investor</th><th onClick={() => { setSortField("contactName"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Contact Name <SortIcon field="contactName" /></th><th>Relation</th><th>Phone</th><th>Email</th><th>Primary</th><th className="round-top-right-corner">Actions</th></tr></thead><tbody>{sorted.map((row) => <tr key={row.id} className="td-row"><td>{row.investor?.displayName || "-"}</td><td>{row.contactName || "-"}</td><td>{row.designation || "-"}</td><td>{row.phoneNumber || "-"}</td><td>{row.email || "-"}</td><td>{row.isPrimary ? "Yes" : "No"}</td><td><div className="actions-column"><span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span><span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span></div></td></tr>)}{sorted.length === 0 && <tr><td colSpan={7} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>}</tbody></table></div>;
+  const filtered = params.rows.filter((r) => [r.investor?.displayName || "", r.contactName || "", r.designation || "", r.phoneNumber || "", r.email || ""].join(" ").toLowerCase().includes(searchTerm.toLowerCase()));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const columns: Column<InvestorContact>[] = [
+    { key: "investor", label: "Investor", sortable: true, render: (value: InvestorContact["investor"]) => value?.displayName || "-" },
+    { key: "contactName", label: "Contact Name", sortable: true },
+    { key: "designation", label: "Relation", sortable: true, render: (value) => value || "-" },
+    { key: "phoneNumber", label: "Phone", sortable: true, render: (value) => value || "-" },
+    { key: "email", label: "Email", sortable: true, render: (value) => value || "-" },
+    { key: "isPrimary", label: "Primary", sortable: true, render: (value) => <Badge variant={value ? "info" : "default"}>{value ? "Yes" : "No"}</Badge> },
+  ];
+
+  return (
+    <div className="p-0">
+      <TableContainer
+        title="Investor Contacts"
+        subtitle="Portfolio Management"
+        stats={<StatsPill><ImStatsBars className="h-4 w-4 text-[var(--color-gold-500)]" /><span className="text-sm font-semibold">{paginated.length} on this page of {filtered.length} Contacts</span></StatsPill>}
+        actions={<><SearchInput value={searchTerm} onChange={(value) => { setSearchTerm(value); setCurrentPage(1); }} placeholder="Search contacts..." /><CreateButton onClick={() => params.setForm(true)}>New Contact</CreateButton></>}
+      >
+        <DataTable data={paginated} columns={columns} rowKey="id" serialNumberStart={(currentPage - 1) * pageSize + 1} loading={params.loading} onEdit={params.onEdit} onDelete={(row) => params.onDelete(row.id)} emptyMessage="No investor contacts found" />
+        <Pagination currentPage={currentPage} totalPages={totalPages} pageSize={pageSize} totalItems={filtered.length} onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} />
+      </TableContainer>
+    </div>
+  );
 }
 
 interface ExtendedFormProps extends FormProps { editingContact: InvestorContact | null; onCreate: (data: CreateInvestorContactDTO) => Promise<InvestorContact>; onUpdate: (id: number, data: Partial<CreateInvestorContactDTO>) => Promise<InvestorContact>; investors: any[] }
@@ -104,9 +125,95 @@ function Form({ params, editingContact, onCreate, onUpdate, investors }: Extende
     } catch (error) { markApiErrorHandled(error); const parsed = formatApiError(error, editingContact ? "Failed to update contact." : "Failed to save contact."); setErrors({ ...(parsed.field ? { [parsed.field]: parsed.message } : {}), submit: parsed.message }); setFriendlyError({ title: parsed.title, message: parsed.message, details: parsed.details }); } finally { setIsSubmitting(false); }
   };
 
-  return <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}><form className="form" onSubmit={(e) => e.preventDefault()}><h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingContact ? "Edit Contact" : "Add Investor Contact"}</h3><div className="formRow"><label className="label">Investor *</label><select className="select dbColor" name="investorId" value={formData.investorId} onChange={handleChange}><option value="">Select Investor</option>{investors.map((i) => <option key={i.id} value={i.id}>{i.displayName || i.investorCode || `Investor ${i.id}`}</option>)}</select></div>{errors.investorId && <span className="error">{errors.investorId}</span>}<div className="formRow"><label className="label">Contact Name *</label><input className="input dbColor" name="contactName" value={formData.contactName} onChange={handleChange} /></div>{errors.contactName && <span className="error">{errors.contactName}</span>}<div className="formRow"><label className="label">Relation</label><input className="input dbColor" name="designation" value={formData.designation} onChange={handleChange} /></div><div className="formRow"><label className="label">Phone</label><input className="input dbColor" name="phoneNumber" value={formData.phoneNumber} onChange={handleChange} /></div><div className="formRow"><label className="label">Email</label><input className="input dbColor" name="email" value={formData.email} onChange={handleChange} /></div><div className="formRow"><label className="label">Primary</label><input type="checkbox" className="checkbox" name="isPrimary" checked={formData.isPrimary} onChange={handleChange} /></div>{errors.submit && <span className="error">{errors.submit}</span>}<div className="formRowSubmit"><button className="submit pbColor lColor1" type="button" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save Contact"}</button><button className="submit lColor1 cancel-button" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button></div></form><div onClick={() => params.setForm(false)}><Overlay /></div><FriendlyErrorModal open={!!friendlyError} title={friendlyError?.title || "Error"} message={friendlyError?.message || ""} details={friendlyError?.details} onClose={() => setFriendlyError(null)} /></section>;
-}
+  if (!params.form) return null;
 
-function Button({ params }: FormProps) { return <button type="button" onClick={() => params.setForm(true)} className="submit-btn">New Contact</button>; }
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };
+  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
+      {children}
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
+  return (
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 8a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2Z" />
+                <path d="M7 12h10" />
+                <path d="M8 16h3" />
+              </svg>
+            </div>
+            <div>
+              <div className="inv-modal-title">{editingContact ? "Edit Contact" : "New Contact"}</div>
+              <div className="inv-modal-subtitle">{editingContact ? `Updating ${editingContact.contactName}` : "Add an investor relationship contact"}</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={() => params.setForm(false)}>×</button>
+        </div>
+
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Contact Details</span>
+              <div className="inv-form-section-line" />
+            </div>
+            <div className="inv-form-grid">
+              <F label="Investor" req error={errors.investorId}>
+                <select className={`inv-select${errors.investorId ? " inv-input-error" : ""}`} name="investorId" value={formData.investorId} onChange={handleChange}>
+                  <option value="">Select investor...</option>
+                  {investors.map((i) => <option key={i.id} value={i.id}>{i.displayName || i.investorCode || `Investor ${i.id}`}</option>)}
+                </select>
+              </F>
+              <F label="Contact Name" req error={errors.contactName}>
+                <input className={`inv-input${errors.contactName ? " inv-input-error" : ""}`} name="contactName" value={formData.contactName} onChange={handleChange} placeholder="Enter full name" />
+              </F>
+              <F label="Relation">
+                <input className="inv-input" name="designation" value={formData.designation} onChange={handleChange} placeholder="e.g. Spouse, Adviser" />
+              </F>
+              <F label="Phone">
+                <input className="inv-input" name="phoneNumber" value={formData.phoneNumber} onChange={handleChange} />
+              </F>
+              <div className="inv-form-col-span-2">
+                <F label="Email">
+                  <input className="inv-input" name="email" type="email" value={formData.email} onChange={handleChange} />
+                </F>
+              </div>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title">
+              <span className="inv-form-section-title-text">Record Status</span>
+              <div className="inv-form-section-line" />
+            </div>
+            <div className="inv-form-grid">
+              <div className="inv-form-col-span-2">
+                <div className="inv-checkbox-group" style={{ padding: "10px 14px", background: "var(--inv-ink-50)", borderRadius: "var(--inv-r-sm)", border: "1px solid var(--inv-border)" }}>
+                  <label className="inv-checkbox-label">
+                    <input type="checkbox" name="isPrimary" checked={formData.isPrimary} onChange={handleChange} />
+                    Mark as primary contact
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">✓</span>
+            {isSubmitting ? (editingContact ? "Updating..." : "Saving...") : (editingContact ? "Update Contact" : "Save Contact")}
+          </button>
+        </div>
+      </div>
+      <FriendlyErrorModal open={!!friendlyError} title={friendlyError?.title || "Error"} message={friendlyError?.message || ""} details={friendlyError?.details} onClose={() => setFriendlyError(null)} />
+    </div>
+  );
+}

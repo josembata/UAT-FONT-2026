@@ -52,6 +52,18 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (!isApiErrorHandled(error) && typeof window !== "undefined") {
+      // Handle 401 Unauthorized - redirect to login instead of showing modal
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        // Clear any stored auth data
+        localStorage.removeItem('authToken');
+        sessionStorage.clear();
+        
+        // Redirect to login page
+        window.location.href = '/login';
+        return Promise.reject(error);
+      }
+      
+      // For other errors, show the modal
       const detail = toGlobalApiErrorDetail(error);
       window.dispatchEvent(new CustomEvent(GLOBAL_API_ERROR_EVENT, { detail }));
     }

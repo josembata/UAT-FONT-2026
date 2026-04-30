@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FaCalculator, FaCoins, FaLandmark, FaSyncAlt } from "react-icons/fa";
 import { FiArrowRightCircle, FiTrendingUp } from "react-icons/fi";
+import { ImStatsBars } from "react-icons/im";
 import { useSearchParams } from "react-router-dom";
 import "../table.css";
 import useFunds from "../../../hooks/funds/useFunds";
@@ -241,13 +242,17 @@ export default function IncomeDistributionsForm() {
   };
 
   return (
-    <div className="table-container" style={{ display: "grid", gap: 20 }}>
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Income Accruals & Distribution Desk</span>
-          <span className="gradient-line"></span>
-        </h2>
-        <div className="top-sub-container-right" style={{ gap: 12 }}>
+    <div className="inv-table-wrap" style={{ display: "grid", gap: 20, padding: 16 }}>
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Income Accruals & Distribution Desk</div>
+          <div className="inv-toolbar-sub">Transactions Workflow</div>
+        </div>
+        <div className="inv-toolbar-right" style={{ gap: 12 }}>
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{distributions.length} distributions | {lines.length} lines</span>
+          </div>
           <select className="select dbColor" value={selectedFundId} onChange={(event) => setSelectedFundId(event.target.value)} style={{ width: 280 }}>
             {funds.map((fund) => (
               <option key={fund.id} value={fund.id}>{fund.fundCode} - {fund.fundName}</option>

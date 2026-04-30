@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
-import Overlay from "../overlay";
-import { FaArrowDownLong, FaArrowUpLong } from "react-icons/fa6";
 import { HiOutlinePencilSquare } from "react-icons/hi2";
-import "../table.css";
 import { RiDeleteBin5Line } from "react-icons/ri";
 import { ImStatsBars } from "react-icons/im";
+import { FaArrowRotateLeft, FaArrowTrendUp, FaFileArrowDown, FaFileInvoiceDollar, FaRegCircleCheck } from "react-icons/fa6";
+import { MdCancel, MdOutlineDoNotDisturbAlt } from "react-icons/md";
 import useSubscriptions from "../../../hooks/transactions/useSubscriptions";
 import type { Subscription, CreateSubscriptionDTO } from "../../../hooks/transactions/useSubscriptions";
 import useTransactionOptions from "../../../hooks/transactions/useTransactionOptions";
-import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { Badge, DataTable, Pagination, type Column } from "../DataTable";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: Subscription[]; pagination: PaginationState; loading: boolean; error: string | null; query: string; setQuery: (value: string) => void; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: Subscription) => void; onApprove: (id: number) => Promise<void>; onUnapprove: (id: number) => Promise<void>; onPost: (id: number) => Promise<void>; onCancel: (id: number) => Promise<void>; onReverse: (id: number, reason?: string) => Promise<void>; onReverseApprove: (id: number) => Promise<void>; onDelete: (id: number) => Promise<void>; onDownloadReceipt: (id: number) => Promise<void>; onDownloadBankStatement: (id: number, fileName?: string) => Promise<void>; onPageChange: (page: number) => void; onPageSizeChange: (size: number) => void } }
@@ -72,17 +71,8 @@ export default function SubscriptionsForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof Subscription>("dealingDate");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
-  const SortIcon = ({ field }: { field: keyof Subscription }) => sortField !== field ? <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} /> : sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-
   const filtered = params.rows;
-
-  const sorted = [...filtered].sort((a, b) => {
-    const av = String(a[sortField] ?? "");
-    const bv = String(b[sortField] ?? "");
-    return sortDirection === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
-  });
+  const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
 
   const formatAmount = (value?: number | null, currencyCode?: string | null) => new Intl.NumberFormat("en-US", { style: "currency", currency: currencyCode || "USD", minimumFractionDigits: 2 }).format(value || 0);
   const getWorkflowStatus = (row: Subscription) => {
@@ -103,60 +93,90 @@ function Data({ params }: DataProps) {
     await params.onReverse(id, reason.trim() || undefined);
   };
 
+  const columns: Column<Subscription>[] = [
+    { key: "transactionReference", label: "Reference", sortable: true, width: "150px", render: (value) => <strong>{String(value || "-")}</strong> },
+    {
+      key: "investorAccount",
+      label: "Investor Account",
+      width: "220px",
+      render: (value) => {
+        const account = value as Subscription["investorAccount"];
+        return (
+          <div style={{ display: "grid", gap: 2 }}>
+            <span style={{ fontWeight: 500, color: "var(--inv-ink-900)" }}>{account?.investor?.displayName || "-"}</span>
+            <span style={{ fontSize: 11, color: "#64748b" }}>{account?.accountNumber || "Account not assigned"}</span>
+          </div>
+        );
+      },
+    },
+    { key: "fund", label: "Fund", sortable: true, width: "150px", render: (value) => (value as Subscription["fund"])?.fundName || "-" },
+    { key: "shareClass", label: "Share Class", width: "130px", render: (value) => (value as Subscription["shareClass"])?.classCode || (value as Subscription["shareClass"])?.className || "Fund default" },
+    { key: "amountSubscribed", label: "Amount", sortable: true, align: "right", render: (value, row) => formatAmount(Number(value || 0), row.fund?.baseCurrency?.currencyCode) },
+    { key: "receivedAmount", label: "Received", sortable: true, align: "right", render: (value, row) => formatAmount(Number(value || 0), row.fund?.baseCurrency?.currencyCode) },
+    { key: "dealingDate", label: "Dealing Date", sortable: true },
+    { key: "workflowStatus", label: "Status", sortable: true, render: (_, row) => <Badge variant={getWorkflowStatus(row).includes("APPROVED") || getWorkflowStatus(row) === "POSTED" ? "success" : getWorkflowStatus(row).includes("REVERSED") || getWorkflowStatus(row) === "CANCELLED" ? "danger" : "warning"}>{getWorkflowStatus(row).replaceAll("_", " ")}</Badge> },
+    {
+      key: "actions",
+      label: "Actions",
+      render: (_, row) => (
+        <div className="inv-action-rail">
+          {!row.postedAt && !row.cancelledAt && !row.reversedAt && !row.approvedAt && <button type="button" className="inv-action-btn inv-action-btn-success" title="Approve" onClick={() => params.onApprove(row.id)}><FaRegCircleCheck /><span>Approve</span></button>}
+          {!row.postedAt && !row.cancelledAt && !row.reversedAt && !!row.approvedAt && <button type="button" className="inv-action-btn inv-action-btn-secondary" title="Unapprove" onClick={() => params.onUnapprove(row.id)}><MdOutlineDoNotDisturbAlt /><span>Unapprove</span></button>}
+          {!row.postedAt && !row.cancelledAt && !row.reversedAt && !!row.approvedAt && <button type="button" className="inv-action-btn inv-action-btn-accent" title="Post" onClick={() => params.onPost(row.id)}><FaArrowTrendUp /><span>Post</span></button>}
+          {!row.postedAt && !row.cancelledAt && !row.reversedAt && <button type="button" className="inv-action-btn inv-action-btn-danger" title="Cancel" onClick={() => params.onCancel(row.id)}><MdCancel /><span>Cancel</span></button>}
+          {!!row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt && <button type="button" className="inv-action-btn inv-action-btn-neutral" title="Reverse" onClick={() => void handleReverse(row.id)}><FaArrowRotateLeft /><span>Reverse</span></button>}
+          {!!row.postedAt && !row.cancelledAt && !row.reversedAt && !!row.reversalRequestedAt && !row.reversalApprovedAt && <button type="button" className="inv-action-btn inv-action-btn-primary" title="Reverse Approve" onClick={() => params.onReverseApprove(row.id)}><FaRegCircleCheck /><span>Rev. Approve</span></button>}
+          {!row.postedAt && !row.cancelledAt && !row.reversedAt && <button type="button" className="inv-action-btn inv-action-btn-primary" title="Edit" onClick={() => params.onEdit(row)}><HiOutlinePencilSquare /><span>Edit</span></button>}
+          <button type="button" className="inv-action-btn inv-action-btn-secondary" title="Receipt" onClick={() => void params.onDownloadReceipt(row.id)}><FaFileInvoiceDollar /><span>Receipt</span></button>
+          {!!row.bankStatementFileName && <button type="button" className="inv-action-btn inv-action-btn-neutral" title="Bank Statement" onClick={() => void params.onDownloadBankStatement(row.id, row.bankStatementFileName || undefined)}><FaFileArrowDown /><span>Bank Slip</span></button>}
+          <button type="button" className="inv-action-btn inv-action-btn-danger" title="Delete" onClick={() => params.onDelete(row.id)}><RiDeleteBin5Line /><span>Delete</span></button>
+        </div>
+      ),
+      align: "center",
+    },
+  ];
+
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading"><span>Subscriptions</span><span className="gradient-line"></span><span className="data-stats"><ImStatsBars style={{ fontSize: "15px" }} /><span>{params.rows.length} on this page of {params.pagination.totalElements} Subscriptions</span></span></h2>
-        <div className="top-sub-container-right">
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Subscriptions</div>
+          <div className="inv-toolbar-sub">Transactions Management</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{params.rows.length} / {params.pagination.totalElements}</span>
+          </div>
+          <div className="inv-search-wrap">
+            <input
+              className="inv-search"
+              placeholder="Search subscriptions…"
+              value={params.query}
+              onChange={(e) => params.setQuery(e.target.value)}
+            />
+          </div>
           <Button params={{ form: params.form, setForm: params.setForm }} />
-          <div className="table-search"><input type="text" placeholder="Search subscriptions..." value={params.query} onChange={(e) => params.setQuery(e.target.value)} /></div>
         </div>
       </div>
-      <table className="table" data-pagination-mode="server">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => { setSortField("transactionReference"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Reference <SortIcon field="transactionReference" /></th>
-            <th>Investor Account</th>
-            <th>Fund</th>
-            <th>Share Class</th>
-            <th onClick={() => { setSortField("amountSubscribed"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Amount <SortIcon field="amountSubscribed" /></th>
-            <th>Received</th>
-            <th onClick={() => { setSortField("dealingDate"); setSortDirection(sortDirection === "asc" ? "desc" : "asc"); }}>Dealing Date <SortIcon field="dealingDate" /></th>
-            <th>Status</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.transactionReference}</strong></td>
-              <td>{row.investorAccount?.investor?.displayName || "-"} {row.investorAccount?.accountNumber ? `(${row.investorAccount.accountNumber})` : ""}</td>
-              <td>{row.fund?.fundName || "-"}</td>
-              <td>{row.shareClass?.classCode || row.shareClass?.className || "Fund default"}</td>
-              <td>{formatAmount(row.amountSubscribed, row.fund?.baseCurrency?.currencyCode)}</td>
-              <td>{formatAmount(row.receivedAmount, row.fund?.baseCurrency?.currencyCode)}</td>
-              <td>{row.dealingDate}</td>
-              <td>{getWorkflowStatus(row)}</td>
-              <td>
-                <div className="actions-column" style={{ gap: "6px" }}>
-                  {!row.postedAt && !row.cancelledAt && !row.reversedAt && !row.approvedAt && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onApprove(row.id)}>Approve</button>}
-                  {!row.postedAt && !row.cancelledAt && !row.reversedAt && !!row.approvedAt && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onUnapprove(row.id)}>Unapprove</button>}
-                  {!row.postedAt && !row.cancelledAt && !row.reversedAt && !!row.approvedAt && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onPost(row.id)}>Post</button>}
-                  {!row.postedAt && !row.cancelledAt && !row.reversedAt && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onCancel(row.id)}>Cancel</button>}
-                  {!!row.postedAt && !row.cancelledAt && !row.reversedAt && !row.reversalRequestedAt && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => void handleReverse(row.id)}>Reverse</button>}
-                  {!!row.postedAt && !row.cancelledAt && !row.reversedAt && !!row.reversalRequestedAt && !row.reversalApprovedAt && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => params.onReverseApprove(row.id)}>Reverse Approve</button>}
-                  {!row.postedAt && !row.cancelledAt && !row.reversedAt && <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer" }}><HiOutlinePencilSquare /></span>}
-                  <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => void params.onDownloadReceipt(row.id)}>Receipt</button>
-                  {!!row.bankStatementFileName && <button type="button" className="submit pbColor lColor1" style={{ padding: "3px 8px", width: "auto", fontSize: "11px" }} onClick={() => void params.onDownloadBankStatement(row.id, row.bankStatementFileName || undefined)}>Bank Stmt</button>}
-                  <span className="action-button" title="Delete" onClick={() => params.onDelete(row.id)} style={{ cursor: "pointer" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sorted.length === 0 && <tr><td colSpan={9} className="no-results">{params.loading ? "Loading..." : "No results found"}</td></tr>}
-        </tbody>
-      </table>
-      <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+
+      <DataTable
+        data={filtered}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={params.pagination.page * params.pagination.size + 1}
+        loading={params.loading}
+        emptyMessage="No subscriptions found"
+      />
+
+      <Pagination
+        currentPage={params.pagination.page + 1}
+        totalPages={totalPages}
+        pageSize={params.pagination.size}
+        totalItems={params.pagination.totalElements}
+        onPageChange={(page) => params.onPageChange(page - 1)}
+        onPageSizeChange={params.onPageSizeChange}
+      />
     </div>
   );
 }
@@ -272,81 +292,170 @@ function Form({ params, editingSubscription, onCreate, onUpdate, onDownloadBankS
     }
   };
 
+  if (!params.form) return null;
+
   return (
-    <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}>
-      <form className="form" onSubmit={(e) => e.preventDefault()} style={{ maxHeight: "90vh", overflowY: "auto" }}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingSubscription ? "Edit Subscription" : "Create Subscription"}</h3>
-
-        <div className="formRow"><label className="label">Reference *</label><input className="input dbColor" name="transactionReference" value={formData.transactionReference} onChange={handleChange} /></div>
-        {errors.transactionReference && <span className="error">{errors.transactionReference}</span>}
-
-        <div className="formRow"><label className="label">Investor Account *</label><select className="select dbColor" name="investorAccountId" value={formData.investorAccountId} onChange={handleChange}><option value="">Select Account</option>{options.investorAccounts.map((a) => <option key={a.id} value={a.id}>{a.investor?.displayName || "Unknown"} - {a.accountNumber || `Account ${a.id}`}</option>)}</select></div>
-        {errors.investorAccountId && <span className="error">{errors.investorAccountId}</span>}
-
-        <div className="formRow"><label className="label">Fund *</label><select className="select dbColor" name="fundId" value={formData.fundId} onChange={handleChange}><option value="">Select Fund</option>{options.funds.map((f) => <option key={f.id} value={f.id}>{f.fundName || f.fundCode || `Fund ${f.id}`}</option>)}</select></div>
-        {errors.fundId && <span className="error">{errors.fundId}</span>}
-
-        <div className="formRow"><label className="label">Share Class</label><select className="select dbColor" name="shareClassId" value={formData.shareClassId} onChange={handleChange}><option value="">Fund Default / Auto-select</option>{availableShareClasses.map((shareClass) => <option key={shareClass.id} value={shareClass.id}>{shareClass.classCode || shareClass.className || `Class ${shareClass.id}`}{shareClass.classType ? ` · ${shareClass.classType}` : ""}</option>)}</select></div>
-
-        <div className="formRow"><label className="label">Dealing Date *</label><input type="date" className="input dbColor" name="dealingDate" value={formData.dealingDate} onChange={handleChange} /></div>
-        {errors.dealingDate && <span className="error">{errors.dealingDate}</span>}
-
-        <div className="formRow"><label className="label">Trade Date *</label><input type="date" className="input dbColor" name="tradeDate" value={formData.tradeDate} onChange={handleChange} /></div>
-        {errors.tradeDate && <span className="error">{errors.tradeDate}</span>}
-
-        <div className="formRow"><label className="label">Settlement Date</label><input type="date" className="input dbColor" name="settlementDate" value={formData.settlementDate} onChange={handleChange} /></div>
-
-        <div className="formRow"><label className="label">Amount Subscribed *</label><input type="number" className="input dbColor" name="amountSubscribed" min="0" step="0.01" value={formData.amountSubscribed} onChange={handleChange} /></div>
-        {errors.amountSubscribed && <span className="error">{errors.amountSubscribed}</span>}
-
-        <div className="formRow"><label className="label">NAV Per Unit</label><input type="text" className="input dbColor" value={editingSubscription?.navPerUnit != null ? String(editingSubscription.navPerUnit) : ""} placeholder="Auto-fetched from latest NAV on trade date" readOnly /></div>
-
-        <div className="formRow"><label className="label">Units Allocated</label><input type="text" className="input dbColor" value={editingSubscription?.unitsAllocated != null ? String(editingSubscription.unitsAllocated) : ""} placeholder="Calculated on save" readOnly /></div>
-
-        <div className="formRow"><label className="label">Received Amount</label><input type="number" className="input dbColor" name="receivedAmount" min="0" step="0.01" value={formData.receivedAmount} onChange={handleChange} /></div>
-
-        <div className="formRow"><label className="label">Payment Method</label><select className="select dbColor" name="paymentMethodId" value={formData.paymentMethodId} onChange={handleChange}><option value="">Select Method</option>{options.paymentMethods.map((m) => <option key={m.id} value={m.id}>{m.methodName || m.methodCode || `Method ${m.id}`}</option>)}</select></div>
-
-        <div className="formRow"><label className="label">Workflow Status</label><input type="text" className="input dbColor" value={editingSubscription?.transactionStatus?.statusName || editingSubscription?.transactionStatus?.statusCode || "Assigned automatically by system workflow"} readOnly /></div>
-
-        <div className="formRow"><label className="label">Remarks</label><textarea className="input dbColor" name="remarks" value={formData.remarks} onChange={handleChange} rows={3} /></div>
-
-        <div className="formRow"><label className="label">Bank Statement</label><input key={`${editingSubscription?.id ?? "new"}-${params.form ? "open" : "closed"}`} type="file" className="input dbColor" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.csv" onChange={handleFileChange} /></div>
-
-        {(bankStatement || editingSubscription?.bankStatementFileName) && (
-          <div className="formRow" style={{ alignItems: "center" }}>
-            <label className="label">Current File</label>
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%" }}>
-              <span>{bankStatement?.name || editingSubscription?.bankStatementFileName}</span>
-              {!!editingSubscription?.id && !!editingSubscription.bankStatementFileName && (
-                <button
-                  type="button"
-                  className="submit pbColor lColor1"
-                  style={{ width: "fit-content", padding: "8px 12px" }}
-                  onClick={() => void onDownloadBankStatement(editingSubscription.id, editingSubscription.bankStatementFileName || undefined)}
-                >
-                  Download Current File
-                </button>
-              )}
+    <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={() => params.setForm(false)}>
+      <div className="inv-modal" style={{ maxWidth: 820 }} onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <h3 className="inv-modal-title">{editingSubscription ? "Edit Subscription" : "Create Subscription"}</h3>
+              <p className="inv-modal-subtitle">Capture investor inflow details, bank evidence, valuation references, and the dealing timeline.</p>
             </div>
           </div>
-        )}
-
-        {errors.submit && <span className="error">{errors.submit}</span>}
-
-        <div className="formRowSubmit">
-          <button className="submit pbColor lColor1" type="button" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? (editingSubscription ? "Updating..." : "Saving...") : (editingSubscription ? "Update Subscription" : "Save Subscription")}</button>
-          <button className="submit lColor1 cancel-button" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-modal-close" onClick={() => params.setForm(false)} aria-label="Close">x</button>
         </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
+        <form onSubmit={(e) => e.preventDefault()}>
+          <div className="inv-modal-body">
+            <div className="inv-form-section">
+              <div className="inv-form-section-title">
+                <span className="inv-form-section-title-text">Trade Setup</span>
+                <div className="inv-form-section-line" />
+              </div>
+              <div className="inv-form-grid">
+                <div className="inv-form-col-span-2 inv-field">
+                  <label className="inv-label inv-label-req">Reference</label>
+                  <input className={`inv-input${errors.transactionReference ? " inv-input-error" : ""}`} name="transactionReference" value={formData.transactionReference} onChange={handleChange} />
+                  {errors.transactionReference && <span className="inv-error-msg">{errors.transactionReference}</span>}
+                </div>
+                <div className="inv-form-col-span-2 inv-field">
+                  <label className="inv-label inv-label-req">Investor Account</label>
+                  <select className={`inv-select${errors.investorAccountId ? " inv-input-error" : ""}`} name="investorAccountId" value={formData.investorAccountId} onChange={handleChange}>
+                    <option value="">Select Account</option>
+                    {options.investorAccounts.map((a) => <option key={a.id} value={a.id}>{a.investor?.displayName || "Unknown"} - {a.accountNumber || `Account ${a.id}`}</option>)}
+                  </select>
+                  {errors.investorAccountId && <span className="inv-error-msg">{errors.investorAccountId}</span>}
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Fund</label>
+                  <select className={`inv-select${errors.fundId ? " inv-input-error" : ""}`} name="fundId" value={formData.fundId} onChange={handleChange}>
+                    <option value="">Select Fund</option>
+                    {options.funds.map((f) => <option key={f.id} value={f.id}>{f.fundName || f.fundCode || `Fund ${f.id}`}</option>)}
+                  </select>
+                  {errors.fundId && <span className="inv-error-msg">{errors.fundId}</span>}
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label">Share Class</label>
+                  <select className="inv-select" name="shareClassId" value={formData.shareClassId} onChange={handleChange}>
+                    <option value="">Fund Default / Auto-select</option>
+                    {availableShareClasses.map((shareClass) => <option key={shareClass.id} value={shareClass.id}>{shareClass.classCode || shareClass.className || `Class ${shareClass.id}`}{shareClass.classType ? ` · ${shareClass.classType}` : ""}</option>)}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="inv-form-section">
+              <div className="inv-form-section-title">
+                <span className="inv-form-section-title-text">Dates And Funding</span>
+                <div className="inv-form-section-line" />
+              </div>
+              <div className="inv-form-grid">
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Dealing Date</label>
+                  <input type="date" className={`inv-input${errors.dealingDate ? " inv-input-error" : ""}`} name="dealingDate" value={formData.dealingDate} onChange={handleChange} />
+                  {errors.dealingDate && <span className="inv-error-msg">{errors.dealingDate}</span>}
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Trade Date</label>
+                  <input type="date" className={`inv-input${errors.tradeDate ? " inv-input-error" : ""}`} name="tradeDate" value={formData.tradeDate} onChange={handleChange} />
+                  {errors.tradeDate && <span className="inv-error-msg">{errors.tradeDate}</span>}
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label">Settlement Date</label>
+                  <input type="date" className="inv-input" name="settlementDate" value={formData.settlementDate} onChange={handleChange} />
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label inv-label-req">Amount Subscribed</label>
+                  <input type="number" className={`inv-input${errors.amountSubscribed ? " inv-input-error" : ""}`} name="amountSubscribed" min="0" step="0.01" value={formData.amountSubscribed} onChange={handleChange} />
+                  {errors.amountSubscribed && <span className="inv-error-msg">{errors.amountSubscribed}</span>}
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label">Received Amount</label>
+                  <input type="number" className="inv-input" name="receivedAmount" min="0" step="0.01" value={formData.receivedAmount} onChange={handleChange} />
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label">Payment Method</label>
+                  <select className="inv-select" name="paymentMethodId" value={formData.paymentMethodId} onChange={handleChange}>
+                    <option value="">Select Method</option>
+                    {options.paymentMethods.map((m) => <option key={m.id} value={m.id}>{m.methodName || m.methodCode || `Method ${m.id}`}</option>)}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="inv-form-section">
+              <div className="inv-form-section-title">
+                <span className="inv-form-section-title-text">Calculated References</span>
+                <div className="inv-form-section-line" />
+              </div>
+              <div className="inv-form-grid">
+                <div className="inv-field">
+                  <label className="inv-label">NAV Per Unit</label>
+                  <input type="text" className="inv-input" value={editingSubscription?.navPerUnit != null ? String(editingSubscription.navPerUnit) : ""} placeholder="Auto-fetched from latest NAV on trade date" readOnly />
+                </div>
+                <div className="inv-field">
+                  <label className="inv-label">Units Allocated</label>
+                  <input type="text" className="inv-input" value={editingSubscription?.unitsAllocated != null ? String(editingSubscription.unitsAllocated) : ""} placeholder="Calculated on save" readOnly />
+                </div>
+                <div className="inv-form-col-span-2 inv-field">
+                  <label className="inv-label">Workflow Status</label>
+                  <input type="text" className="inv-input" value={editingSubscription?.transactionStatus?.statusName || editingSubscription?.transactionStatus?.statusCode || "Assigned automatically by system workflow"} readOnly />
+                </div>
+              </div>
+            </div>
+
+            <div className="inv-form-section">
+              <div className="inv-form-section-title">
+                <span className="inv-form-section-title-text">Notes And Evidence</span>
+                <div className="inv-form-section-line" />
+              </div>
+              <div className="inv-form-grid">
+                <div className="inv-form-col-span-2 inv-field">
+                  <label className="inv-label">Remarks</label>
+                  <textarea className="inv-textarea" name="remarks" value={formData.remarks} onChange={handleChange} rows={3} />
+                </div>
+                <div className="inv-form-col-span-2 inv-field">
+                  <label className="inv-label">Bank Statement</label>
+                  <input key={`${editingSubscription?.id ?? "new"}-${params.form ? "open" : "closed"}`} type="file" className="inv-input" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.csv" onChange={handleFileChange} />
+                </div>
+                {(bankStatement || editingSubscription?.bankStatementFileName) && (
+                  <div className="inv-form-col-span-2 inv-field">
+                    <label className="inv-label">Current File</label>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%" }}>
+                      <span>{bankStatement?.name || editingSubscription?.bankStatementFileName}</span>
+                      {!!editingSubscription?.id && !!editingSubscription.bankStatementFileName && (
+                        <button type="button" className="inv-btn-generate" style={{ width: "fit-content" }} onClick={() => void onDownloadBankStatement(editingSubscription.id, editingSubscription.bankStatementFileName || undefined)}>
+                          Download Current File
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+          </div>
+
+          <div className="inv-modal-footer">
+            <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+            <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}>
+              <span className="inv-btn-submit-accent"></span>
+              {isSubmitting ? (editingSubscription ? "Updating..." : "Saving...") : (editingSubscription ? "Update Subscription" : "Save Subscription")}
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
   );
 }
 
 function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(true)} className="submit-btn">New Subscription</button>;
+  return (
+    <button className="inv-btn-create" onClick={() => params.setForm(true)}>
+      <span className="inv-btn-create-icon">+</span>
+      New Subscription
+    </button>
+  );
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, pointerEvents: "auto", transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, pointerEvents: "none", transition: "all 0.3s ease-out" };

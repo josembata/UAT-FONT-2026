@@ -11,12 +11,12 @@ import {
   FaMoneyBillWave,
   FaPiggyBank,
   FaPrint,
-  FaSearch,
   FaUniversity,
   FaUser,
 } from "react-icons/fa";
+import { HiOutlineArrowPath, HiOutlineChartBarSquare, HiOutlineDocumentArrowDown, HiOutlineFunnel, HiOutlineSparkles } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
-import "../table.css";
+import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../shared/DataTable";
 import useFunds from "../../../hooks/funds/useFunds";
 import useFundShareClasses from "../../../hooks/funds/useFundShareClasses";
 import useInvestorAccounts from "../../../hooks/investor_management/useInvestorAccounts";
@@ -61,7 +61,7 @@ interface ReportFilter {
 interface ReportColumn {
   key: string;
   label: string;
-  align?: "left" | "right";
+  align?: "left" | "center" | "right";
   render: (row: AccountingReportRow) => string;
 }
 
@@ -485,6 +485,7 @@ export default function Reports() {
   const [filters, setFilters] = useState<ReportFilters>(defaultFilters);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [hasGenerated, setHasGenerated] = useState(false);
+  const [resultSearch, setResultSearch] = useState("");
 
   const { funds, fetchFunds } = useFunds();
   const { shareClasses, fetchShareClasses } = useFundShareClasses();
@@ -548,10 +549,31 @@ export default function Reports() {
     [currentReport.columns, filteredRows],
   );
 
+  const visibleRows = useMemo(() => {
+    const term = resultSearch.trim().toLowerCase();
+    if (!term) {
+      return filteredRows;
+    }
+    return filteredRows.filter((row) =>
+      currentReport.columns.some((column) => String(column.render(row)).toLowerCase().includes(term))
+    );
+  }, [currentReport.columns, filteredRows, resultSearch]);
+
+  const visibleRowsForTable = useMemo(
+    () => visibleRows.map((row, index) => ({ ...row, __rowKey: `${currentReport.type}-${index}-${JSON.stringify(row).slice(0, 80)}` })),
+    [currentReport.type, visibleRows],
+  );
+
   const accountCodeOptions = useMemo(
     () => accounts.map((account) => account.accountCode).filter((code): code is string => Boolean(code && code.trim())),
     [accounts],
   );
+
+  const currentFundLabel = useMemo(() => {
+    if (!filters.fundId) return "All funds";
+    const selectedFund = funds.find((fund) => String(fund.id) === String(filters.fundId));
+    return selectedFund?.fundName || selectedFund?.fundCode || "Selected fund";
+  }, [filters.fundId, funds]);
 
   const reportCurrencyContext = useMemo(() => {
     const selectedFund = filters.fundId
@@ -587,8 +609,41 @@ export default function Reports() {
       mixed: true,
     };
   }, [filters.fundId, filters.accountId, funds, investorAccounts]);
+  useEffect(() => {
+    setReportCurrencyContext(reportCurrencyContext.currencyCode, reportCurrencyContext.mixed);
+  }, [reportCurrencyContext.currencyCode, reportCurrencyContext.mixed]);
 
-  setReportCurrencyContext(reportCurrencyContext.currencyCode, reportCurrencyContext.mixed);
+  const dataColumns = useMemo<Column<AccountingReportRow>[]>(
+    () =>
+      currentReport.columns.map((column) => ({
+        key: column.key,
+        label: column.label,
+        sortable: true,
+        align: column.align,
+        render: (_value, row) => {
+          const rendered = column.render(row);
+          if (column.key.toLowerCase().includes("status")) {
+            const normalized = rendered.toUpperCase();
+            const variant =
+              normalized === "POSTED" || normalized === "APPLIED"
+                ? "success"
+                : normalized === "DRAFT" || normalized === "PENDING" || normalized === "PREVIEWED"
+                  ? "warning"
+                  : normalized === "REVERSED" || normalized === "FAILED" || normalized === "CANCELLED"
+                    ? "danger"
+                    : "default";
+            return <Badge variant={variant}>{rendered}</Badge>;
+          }
+
+          if (column.align === "right") {
+            return <span style={{ fontVariantNumeric: "tabular-nums", display: "block" }}>{rendered}</span>;
+          }
+
+          return rendered;
+        },
+      })),
+    [currentReport.columns],
+  );
 
   const handleFilterChange = (name: keyof ReportFilters, value: string) => {
     setFilters((prev) => ({
@@ -650,96 +705,125 @@ export default function Reports() {
   };
 
   return (
-    <div className="table-container">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Reports</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{reportConfigs.length} Backend Reports</span>
-          </span>
-        </h2>
-      </div>
-
-      <div style={filterPanelStyle}>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px", color: currentReport.color, fontWeight: 700 }}>
-          <FaFilter />
-          <span>{currentReport.name} Filters</span>
+    <div className="inv-table-wrap inv-report-shell">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Reports Centre</div>
+          <div className="inv-toolbar-sub">Investor, transaction, portfolio, treasury, and accounting intelligence in one premium register.</div>
         </div>
-
-        <div style={filterGridStyle}>
-          {currentReport.filters.map((filter) => (
-            <label key={filter.name} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <span style={filterLabelStyle}>{filter.label}</span>
-              {renderFilterInput(filter, filters, handleFilterChange, funds, accountOptions, shareClassOptions, accountCodeOptions)}
-            </label>
-          ))}
-        </div>
-
-        {validationError && <div style={errorStyle}>{validationError}</div>}
-        {error && <div style={errorStyle}>{error}</div>}
-
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "16px" }}>
-          <button type="button" className="submit pbColor lColor1" onClick={() => void handleGenerateReport()} disabled={loading}>
-            <FaSearch style={{ marginRight: "8px" }} />
-            {loading ? "Generating..." : "Generate Report"}
-          </button>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{reportConfigs.length} report templates</span>
+          </div>
+          <div className="inv-stats-pill">
+            <HiOutlineSparkles style={{ width: 13, height: 13 }} />
+            <span>{currentReport.name}</span>
+          </div>
         </div>
       </div>
+
+      <div className="inv-report-hero">
+        <div style={reportHeroCopyStyle}>
+          <div style={reportHeroBadgeStyle}>
+            <span style={reportHeroBadgeDotStyle} />
+            Active Report Surface
+          </div>
+          <h2 style={reportHeroTitleStyle}>{currentReport.name}</h2>
+          <p style={reportHeroTextStyle}>{currentReport.description}</p>
+          <div style={reportMiniStatsStyle}>
+            <div style={reportMiniStatCardStyle}>
+              <span style={reportMiniStatLabelStyle}>Scope</span>
+              <strong style={reportMiniStatValueStyle}>{currentFundLabel}</strong>
+            </div>
+            <div style={reportMiniStatCardStyle}>
+              <span style={reportMiniStatLabelStyle}>Currency</span>
+              <strong style={reportMiniStatValueStyle}>{reportCurrencyContext.label}</strong>
+            </div>
+            <div style={reportMiniStatCardStyle}>
+              <span style={reportMiniStatLabelStyle}>Rows In View</span>
+              <strong style={reportMiniStatValueStyle}>{visibleRows.length}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <TableContainer
+        title={`${currentReport.name} Filters`}
+        subtitle="Refine parameters before generating a backend-backed report result."
+        stats={<StatsPill><HiOutlineFunnel style={{ fontSize: "15px" }} /><span>{currentReport.filters.length} active filters</span></StatsPill>}
+        actions={
+          <>
+            <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => { setFilters(defaultFilters); setValidationError(null); setResultSearch(""); clearRows(); setHasGenerated(false); }}>
+              <HiOutlineArrowPath />
+              <span>Reset</span>
+            </button>
+            <button type="button" className="inv-btn-create" onClick={() => void handleGenerateReport()} disabled={loading}>
+              <span className="inv-btn-create-icon">+</span>
+              {loading ? "Generating..." : "Generate Report"}
+            </button>
+          </>
+        }
+      >
+        <div className="inv-report-panel" style={filterPanelStyle}>
+          <div className="inv-report-filter-grid">
+            {currentReport.filters.map((filter) => (
+              <label key={filter.name} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <span style={filterLabelStyle}>{filter.label}</span>
+                {renderFilterInput(filter, filters, handleFilterChange, funds, accountOptions, shareClassOptions, accountCodeOptions)}
+              </label>
+            ))}
+          </div>
+
+          {validationError && <div style={errorStyle}>{validationError}</div>}
+          {error && <div style={errorStyle}>{error}</div>}
+        </div>
+      </TableContainer>
 
       {hasGenerated && (
-        <div>
-          <div style={resultHeaderStyle}>
-            <div>
-              <h3 style={{ margin: 0, color: "#0f172a", fontSize: "18px" }}>{currentReport.name}</h3>
-              <p style={{ margin: "6px 0 0", color: "#64748b", fontSize: "13px" }}>{filteredRows.length} record{filteredRows.length === 1 ? "" : "s"} returned from backend</p>
-              <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: "12px" }}>Display currency: {reportCurrencyContext.label}</p>
+        <TableContainer
+          title={currentReport.name}
+          subtitle={`${visibleRows.length} record${visibleRows.length === 1 ? "" : "s"} in the current view`}
+          stats={<StatsPill><HiOutlineChartBarSquare style={{ fontSize: "15px" }} /><span>{reportCurrencyContext.label}</span></StatsPill>}
+          actions={
+            <div className="inv-report-actions">
+              <SearchInput value={resultSearch} onChange={setResultSearch} placeholder="Filter generated rows..." />
+              <div className="inv-report-export-row">
+                <ExportButton onClick={() => void handleExport("pdf")} color="#dc2626" icon={<FaFilePdf />} label="PDF" />
+                <ExportButton onClick={() => void handleExport("excel")} color="#16a34a" icon={<FaFileExcel />} label="Excel" />
+                <ExportButton onClick={() => void handleExport("print")} color="#475569" icon={<FaPrint />} label="Print" />
+                <ExportButton onClick={() => void handleExport("download")} color="#2563eb" icon={<FaDownload />} label="CSV" />
+              </div>
             </div>
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-              <ExportButton onClick={() => void handleExport("pdf")} color="#dc2626" icon={<FaFilePdf />} label="PDF" />
-              <ExportButton onClick={() => void handleExport("excel")} color="#16a34a" icon={<FaFileExcel />} label="Excel" />
-              <ExportButton onClick={() => void handleExport("print")} color="#475569" icon={<FaPrint />} label="Print" />
-              <ExportButton onClick={() => void handleExport("download")} color="#2563eb" icon={<FaDownload />} label="CSV" />
+          }
+        >
+          <div className="inv-report-result-head">
+            <div>
+              <div style={{ color: "var(--inv-ink-900)", fontWeight: 700, fontSize: 14 }}>Generated result view</div>
+              <p style={{ margin: "6px 0 0", color: "#64748b", fontSize: "13px" }}>Display currency: {reportCurrencyContext.label}</p>
+            </div>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <div className="inv-stats-pill">
+                <FaFilter style={{ width: 11, height: 11 }} />
+                <span>{currentReport.filters.length} filters applied</span>
+              </div>
+              <div className="inv-stats-pill">
+                <HiOutlineDocumentArrowDown style={{ width: 11, height: 11 }} />
+                <span>{exportRows.length} exportable rows</span>
+              </div>
             </div>
           </div>
 
-          <div style={{ overflowX: "auto" }}>
-            <table className="table">
-              <thead>
-                <tr className="th-row">
-                  {currentReport.columns.map((column, index) => (
-                    <th
-                      key={column.key}
-                      className={index === 0 ? "round-top-left-corner" : index === currentReport.columns.length - 1 ? "round-top-right-corner" : undefined}
-                      style={column.align === "right" ? { textAlign: "right" } : undefined}
-                    >
-                      {column.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRows.map((row, rowIndex) => (
-                  <tr key={`${currentReport.type}-${rowIndex}`} className="td-row">
-                    {currentReport.columns.map((column) => (
-                      <td key={column.key} style={column.align === "right" ? { textAlign: "right" } : undefined}>
-                        {column.render(row)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-                {filteredRows.length === 0 && (
-                  <tr>
-                    <td colSpan={currentReport.columns.length} className="no-results">
-                      No data returned for the selected filters.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+          <div className="inv-report-table-pad">
+            <DataTable
+              data={visibleRowsForTable}
+              columns={dataColumns}
+              rowKey="__rowKey"
+              loading={loading}
+              emptyMessage="No data returned for the selected filters."
+            />
           </div>
-        </div>
+        </TableContainer>
       )}
     </div>
   );
@@ -758,7 +842,7 @@ function renderFilterInput(
     return (
       <input
         type="date"
-        className="input dbColor"
+        className="inv-input"
         value={filters[filter.name]}
         onChange={(event) => onChange(filter.name, event.target.value)}
       />
@@ -769,7 +853,7 @@ function renderFilterInput(
     return (
       <input
         type="text"
-        className="input dbColor"
+        className="inv-input"
         value={filters[filter.name]}
         placeholder="Enter status"
         onChange={(event) => onChange(filter.name, event.target.value)}
@@ -779,7 +863,7 @@ function renderFilterInput(
 
   if (filter.name === "status") {
     return (
-      <select className="select dbColor" value={filters.status} onChange={(event) => onChange("status", event.target.value)}>
+      <select className="inv-select" value={filters.status} onChange={(event) => onChange("status", event.target.value)}>
         <option value="">All</option>
         <option value="DRAFT">DRAFT</option>
         <option value="POSTED">POSTED</option>
@@ -797,7 +881,7 @@ function renderFilterInput(
       : accountOptions;
 
   return (
-    <select className="select dbColor" value={filters[filter.name]} onChange={(event) => onChange(filter.name, event.target.value)}>
+    <select className="inv-select" value={filters[filter.name]} onChange={(event) => onChange(filter.name, event.target.value)}>
       <option value="">All</option>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
@@ -810,7 +894,12 @@ function renderFilterInput(
 
 function ExportButton({ onClick, color, icon, label }: { onClick: () => void; color: string; icon: ReactNode; label: string }) {
   return (
-    <button type="button" className="submit" onClick={onClick} style={{ backgroundColor: color, color: "#ffffff" }}>
+    <button
+      type="button"
+      className="inv-action-btn"
+      onClick={onClick}
+      style={{ backgroundColor: color, color: "#ffffff", borderColor: `${color}22`, minHeight: 34, padding: "0 12px", boxShadow: "none", whiteSpace: "nowrap", flex: "0 0 auto" }}
+    >
       <span style={{ marginRight: "6px" }}>{icon}</span>
       {label}
     </button>
@@ -973,36 +1062,106 @@ function printTable(title: string, data: Array<Record<string, string>>) {
 }
 
 const filterPanelStyle = {
-  backgroundColor: "#f8fafc",
-  border: "1px solid #e2e8f0",
-  borderRadius: "14px",
-  padding: "20px",
-  marginBottom: "24px",
-} as const;
-
-const filterGridStyle = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-  gap: "14px",
+  background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
+  border: "1px solid rgba(10, 40, 64, 0.1)",
+  borderRadius: "10px",
+  padding: "18px",
 } as const;
 
 const filterLabelStyle = {
-  fontSize: "13px",
-  fontWeight: 600,
-  color: "#475569",
-} as const;
-
-const resultHeaderStyle = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: "12px",
-  marginBottom: "14px",
-  flexWrap: "wrap",
+  fontSize: "11px",
+  fontWeight: 700,
+  color: "var(--inv-ink-500)",
+  letterSpacing: "0.08em",
+  textTransform: "uppercase" as const,
 } as const;
 
 const errorStyle = {
-  color: "#dc2626",
-  fontSize: "13px",
+  color: "#c0392b",
+  fontSize: "12.5px",
   marginTop: "12px",
+  padding: "10px 12px",
+  background: "var(--inv-red-100)",
+  border: "1px solid rgba(192, 57, 43, 0.18)",
+  borderRadius: "6px",
+} as const;
+
+const reportHeroCopyStyle = {
+  display: "flex",
+  flexDirection: "column" as const,
+  gap: "12px",
+} as const;
+
+const reportHeroBadgeStyle = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "8px",
+  minHeight: "32px",
+  padding: "0 12px",
+  width: "fit-content",
+  borderRadius: "999px",
+  background: "rgba(255,255,255,0.9)",
+  border: "1px solid rgba(10, 40, 64, 0.08)",
+  color: "#8a650f",
+  fontSize: "11px",
+  fontWeight: 700,
+  letterSpacing: "0.12em",
+  textTransform: "uppercase" as const,
+} as const;
+
+const reportHeroBadgeDotStyle = {
+  width: "7px",
+  height: "7px",
+  borderRadius: "50%",
+  background: "linear-gradient(180deg, #dfc07d, #c9a961)",
+  boxShadow: "0 0 0 4px rgba(201, 169, 97, 0.14)",
+} as const;
+
+const reportHeroTitleStyle = {
+  margin: 0,
+  color: "var(--inv-ink-900)",
+  fontFamily: "var(--inv-font-display)",
+  fontSize: "30px",
+  lineHeight: 1.02,
+  letterSpacing: "-0.04em",
+} as const;
+
+const reportHeroTextStyle = {
+  margin: 0,
+  maxWidth: "860px",
+  color: "var(--inv-ink-500)",
+  fontSize: "14px",
+  lineHeight: 1.75,
+} as const;
+
+const reportMiniStatsStyle = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+  gap: "12px",
+  marginTop: "6px",
+} as const;
+
+const reportMiniStatCardStyle = {
+  padding: "14px",
+  borderRadius: "8px",
+  border: "1px solid rgba(10, 40, 64, 0.08)",
+  background: "rgba(255,255,255,0.78)",
+} as const;
+
+const reportMiniStatLabelStyle = {
+  display: "block",
+  marginBottom: "6px",
+  color: "var(--inv-ink-500)",
+  fontSize: "10.5px",
+  fontWeight: 700,
+  letterSpacing: "0.1em",
+  textTransform: "uppercase" as const,
+} as const;
+
+const reportMiniStatValueStyle = {
+  color: "var(--inv-ink-900)",
+  fontFamily: "var(--inv-font-display)",
+  fontSize: "16px",
+  fontWeight: 700,
+  letterSpacing: "-0.02em",
 } as const;

@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
-import { FaLock, FaLockOpen, FaPlus, FaUserCheck } from "react-icons/fa";
+import { FaLock, FaLockOpen, FaUserCheck } from "react-icons/fa";
 import useUsers, { type SaveUserDTO, type User } from "../../../hooks/access_control/useUsers";
 import useRoles from "../../../hooks/access_control/useRoles";
-import ServerPaginationControls from "../../../shared/components/serverPaginationControls";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { Badge, DataTable, Pagination, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -119,55 +116,7 @@ export default function UsersForm() {
 }
 
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<"username" | "fullName" | "email" | "role" | "status" | "lastLogin">("username");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-
-  const handleSortClick = (field: "username" | "fullName" | "email" | "role" | "status" | "lastLogin") => {
-    if (sortField === field) setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDirection("asc"); }
-  };
-
-  const SortIcon = ({ field }: { field: "username" | "fullName" | "email" | "role" | "status" | "lastLogin" }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
-
   const filteredData = params.rows;
-
-  const sortedData = useMemo(() => {
-    return [...filteredData].sort((a, b) => {
-      const aRole = a.role?.roleName || a.role?.roleCode || "";
-      const bRole = b.role?.roleName || b.role?.roleCode || "";
-      const aStatus = `${a.isActive}-${a.isLocked}`;
-      const bStatus = `${b.isActive}-${b.isLocked}`;
-      const aLastLogin = a.lastLoginAt || "";
-      const bLastLogin = b.lastLoginAt || "";
-
-      let aValue = "";
-      let bValue = "";
-      if (sortField === "username") {
-        aValue = a.username;
-        bValue = b.username;
-      } else if (sortField === "fullName") {
-        aValue = a.fullName;
-        bValue = b.fullName;
-      } else if (sortField === "email") {
-        aValue = a.email;
-        bValue = b.email;
-      } else if (sortField === "role") {
-        aValue = aRole;
-        bValue = bRole;
-      } else if (sortField === "status") {
-        aValue = aStatus;
-        bValue = bStatus;
-      } else {
-        aValue = aLastLogin;
-        bValue = bLastLogin;
-      }
-
-      return sortDirection === "asc" ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
-    });
-  }, [filteredData, sortField, sortDirection]);
 
   const totalCount = params.pagination.totalElements;
   const visibleCount = params.rows.length;
@@ -183,29 +132,68 @@ function Data({ params }: DataProps) {
     });
   };
 
-  return (
-    <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Users</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} on this page of {totalCount} Users</span>
-          </span>
-        </h2>
+  const normalizedRows = useMemo(() => filteredData.map((row) => ({
+    ...row,
+    roleNameLabel: row.role?.roleName || row.role?.roleCode || `Role ${row.role?.id}`,
+    statusLabel: row.isLocked ? "Locked" : row.isActive ? "Active" : "Inactive",
+  })), [filteredData]);
 
-        <div className="top-sub-container-right">
-          <Button params={{ form: params.form, setForm: params.setForm }} />
-          <button className="submit-btn" onClick={() => void params.onRefresh()} style={{ marginLeft: "10px", backgroundColor: "#64748b" }} disabled={params.loading}>{params.loading ? "Refreshing..." : "Refresh"}</button>
-          <div className="table-search">
-            <input
-              type="text"
-              placeholder="Search users..."
-              value={params.query}
-              onChange={(e) => params.setQuery(e.target.value)}
-            />
+  const columns: Column<(typeof normalizedRows)[number]>[] = [
+    { key: "username", label: "Username", sortable: true, width: "160px", render: (value) => <span style={{ fontWeight: 600, color: "var(--inv-ink-900)" }}>{value}</span> },
+    { key: "fullName", label: "Full Name", sortable: true, width: "220px" },
+    { key: "email", label: "Email", sortable: true, width: "240px", render: (value) => <span style={{ fontSize: 12, color: "var(--inv-ink-500)" }}>{value}</span> },
+    { key: "phoneNumber", label: "Phone", width: "150px", render: (value) => value || "—" },
+    { key: "roleNameLabel", label: "Role", sortable: true, width: "170px" },
+    {
+      key: "statusLabel",
+      label: "Status",
+      sortable: true,
+      width: "130px",
+      render: (_, row) => row.isLocked
+        ? <Badge variant="warning">Locked</Badge>
+        : row.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="default">Inactive</Badge>,
+    },
+    { key: "lastLoginAt", label: "Last Login", sortable: true, width: "160px", render: (value) => <span style={{ fontSize: 12, color: "var(--inv-ink-500)" }}>{formatDateTime(value || null)}</span> },
+    {
+      key: "id",
+      label: "Control",
+      width: "120px",
+      render: (_, row) => (
+        <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+          {!row.isActive && (
+            <button type="button" className="inv-action-btn inv-action-btn-success" style={{ height: 30, padding: "0 10px", fontSize: 11 }} onClick={() => void params.onApprove(row.id)}>
+              <FaUserCheck />
+              <span>Approve</span>
+            </button>
+          )}
+          <button type="button" className={row.isLocked ? "inv-action-btn inv-action-btn-success" : "inv-action-btn inv-action-btn-secondary"} style={{ height: 30, padding: "0 10px", fontSize: 11 }} onClick={() => void params.onLockToggle(row.id, row.isLocked)}>
+            {row.isLocked ? <FaLockOpen /> : <FaLock />}
+            <span>{row.isLocked ? "Unlock" : "Lock"}</span>
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
+
+  return (
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Users</div>
+          <div className="inv-toolbar-sub">Access Control</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{visibleCount} / {totalCount}</span>
           </div>
+          <div className="inv-search-wrap">
+            <input className="inv-search" type="text" placeholder="Search users..." value={params.query} onChange={(e) => params.setQuery(e.target.value)} />
+          </div>
+          <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}><span>{params.loading ? "Refreshing..." : "Refresh"}</span></button>
+          <Button params={{ form: params.form, setForm: params.setForm }} />
         </div>
       </div>
 
@@ -213,29 +201,29 @@ function Data({ params }: DataProps) {
       <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 5px' }}>
         <button 
           onClick={() => params.setFilterStatus("all")}
-          className={params.filterStatus === "all" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
+          className="inv-action-btn inv-action-btn-primary"
+          style={{ opacity: params.filterStatus === "all" ? 1 : 0.75 }}
         >
           All
         </button>
         <button 
           onClick={() => params.setFilterStatus("active")}
-          className={params.filterStatus === "active" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
+          className="inv-action-btn inv-action-btn-success"
+          style={{ opacity: params.filterStatus === "active" ? 1 : 0.75 }}
         >
           Active
         </button>
         <button 
           onClick={() => params.setFilterStatus("locked")}
-          className={params.filterStatus === "locked" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
+          className="inv-action-btn inv-action-btn-secondary"
+          style={{ opacity: params.filterStatus === "locked" ? 1 : 0.75 }}
         >
           Locked
         </button>
         <button 
           onClick={() => params.setFilterStatus("inactive")}
-          className={params.filterStatus === "inactive" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
+          className="inv-action-btn inv-action-btn-danger"
+          style={{ opacity: params.filterStatus === "inactive" ? 1 : 0.75 }}
         >
           Inactive
         </button>
@@ -243,51 +231,24 @@ function Data({ params }: DataProps) {
 
       {params.error && <div style={{ marginBottom: "12px", color: "#b91c1c", backgroundColor: "#fee2e2", border: "1px solid #fecaca", borderRadius: "8px", padding: "8px 10px" }}>{params.error}</div>}
 
-      <table className="table" data-pagination-mode="server">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("username")}>Username <SortIcon field="username" /></th>
-            <th onClick={() => handleSortClick("fullName")}>Full Name <SortIcon field="fullName" /></th>
-            <th onClick={() => handleSortClick("email")}>Email <SortIcon field="email" /></th>
-            <th>Phone</th>
-            <th onClick={() => handleSortClick("role")}>Role <SortIcon field="role" /></th>
-            <th onClick={() => handleSortClick("status")}>Status <SortIcon field="status" /></th>
-            <th onClick={() => handleSortClick("lastLogin")}>Last Login <SortIcon field="lastLogin" /></th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{row.username}</strong></td>
-              <td>{row.fullName}</td>
-              <td>{row.email}</td>
-              <td>{row.phoneNumber || "-"}</td>
-              <td>{row.role?.roleName || row.role?.roleCode || `Role ${row.role?.id}`}</td>
-              <td>
-                <span className={row.isActive ? "is-active" : "is-deactive"}>
-                  {row.isLocked ? "Locked" : row.isActive ? "Active" : "Inactive"}
-                </span>
-              </td>
-              <td style={{ fontSize: "12px" }}>{formatDateTime(row.lastLoginAt || null)}</td>
-              <td>
-                <div className="actions-column">
-                  {!row.isActive && <span className="action-button" title="Approve" onClick={() => void params.onApprove(row.id)} style={{ cursor: "pointer", color: "#16a34a" }}><FaUserCheck /></span>}
-                  <span className="action-button" title={row.isLocked ? "Unlock" : "Lock"} onClick={() => void params.onLockToggle(row.id, row.isLocked)} style={{ cursor: "pointer", color: row.isLocked ? "#16a34a" : "#f59e0b" }}>{row.isLocked ? <FaLockOpen /> : <FaLock />}</span>
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: "pointer", color: "#2563eb" }}><HiOutlinePencilSquare /></span>
-                  <span className="action-button" title="Delete" onClick={() => void params.onDelete(row.id)} style={{ cursor: "pointer", color: "#ef4444" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedData.length === 0 && (
-            <tr>
-              <td colSpan={8} className="no-results">No results found</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      <ServerPaginationControls pagination={params.pagination} disabled={params.loading} onPageChange={params.onPageChange} onPageSizeChange={params.onPageSizeChange} />
+      <DataTable
+        data={normalizedRows}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={params.pagination.page * params.pagination.size + 1}
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No users found"
+      />
+      <Pagination
+        currentPage={params.pagination.page + 1}
+        totalPages={totalPages}
+        pageSize={params.pagination.size}
+        totalItems={params.pagination.totalElements}
+        onPageChange={(page) => params.onPageChange(page - 1)}
+        onPageSizeChange={params.onPageSizeChange}
+      />
     </div>
   );
 }
@@ -391,102 +352,84 @@ function Form({ params, roles, editingUser, onSave }: FormExtraProps) {
     }
   };
 
+  if (!params.form) return null;
   return (
-    <section
-      style={
-        params.form
-          ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" }
-          : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-      }
-    >
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: '20px', textAlign: 'center', color: '#333' }}>
-          {editingUser ? 'Edit User' : 'Create New User'}
-        </h3>
-
-        <div className="formRow">
-          <label className="label">Username *</label>
-          <input name="username" className="dbColor input" value={formData.username} onChange={handleChange} placeholder="johndoe" disabled={isSubmitting} />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.username && <span className="error">{errors.username}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Full Name *</label>
-          <input name="fullName" className="dbColor input" value={formData.fullName} onChange={handleChange} placeholder="John Doe" disabled={isSubmitting} />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.fullName && <span className="error">{errors.fullName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Email *</label>
-          <input name="email" type="email" className="dbColor input" value={formData.email} onChange={handleChange} placeholder="john@example.com" disabled={isSubmitting} />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.email && <span className="error">{errors.email}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Phone Number</label>
-          <input name="phoneNumber" className="dbColor input" value={formData.phoneNumber} onChange={handleChange} placeholder="+255XXXXXXXXX" disabled={isSubmitting} />
-        </div>
-
-        {!editingUser && (
-          <>
-            <div className="formRow">
-              <label className="label">Password *</label>
-              <input name="password" type="password" className="dbColor input" value={formData.password} onChange={handleChange} placeholder="••••••••" disabled={isSubmitting} />
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingUser ? "Edit User" : "New User"}</div>
+              <div className="inv-modal-subtitle">Create credentials and role assignments for access control.</div>
             </div>
-            <div style={{ width: "100%", display: 'flex' }}>
-              {errors.password && <span className="error">{errors.password}</span>}
-            </div>
-
-            <div className="formRow">
-              <label className="label">Confirm Password *</label>
-              <input name="confirmPassword" type="password" className="dbColor input" value={formData.confirmPassword} onChange={handleChange} placeholder="••••••••" disabled={isSubmitting} />
-            </div>
-            <div style={{ width: "100%", display: 'flex' }}>
-              {errors.confirmPassword && <span className="error">{errors.confirmPassword}</span>}
-            </div>
-          </>
-        )}
-
-        <div className="formRow">
-          <label className="label">Role *</label>
-          <select name="roleId" value={formData.roleId} onChange={handleChange} className="select dbColor">
-            <option value="">Select Role</option>
-            {roles.map((r) => <option key={r.id} value={r.id}>{r.roleName || r.roleCode}</option>)}
-          </select>
+          </div>
+          <button className="inv-modal-close" onClick={() => params.setForm(false)}>×</button>
         </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.roleId && <span className="error">{errors.roleId}</span>}
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">User Identity</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Username</label>
+                <input name="username" className={`inv-input${errors.username ? " inv-input-error" : ""}`} value={formData.username} onChange={handleChange} placeholder="johndoe" disabled={isSubmitting} />
+                {errors.username && <span className="inv-error-msg">{errors.username}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Full Name</label>
+                <input name="fullName" className={`inv-input${errors.fullName ? " inv-input-error" : ""}`} value={formData.fullName} onChange={handleChange} placeholder="John Doe" disabled={isSubmitting} />
+                {errors.fullName && <span className="inv-error-msg">{errors.fullName}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Email</label>
+                <input name="email" type="email" className={`inv-input${errors.email ? " inv-input-error" : ""}`} value={formData.email} onChange={handleChange} placeholder="john@example.com" disabled={isSubmitting} />
+                {errors.email && <span className="inv-error-msg">{errors.email}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">Phone Number</label>
+                <input name="phoneNumber" className="inv-input" value={formData.phoneNumber} onChange={handleChange} placeholder="+255XXXXXXXXX" disabled={isSubmitting} />
+              </div>
+              {!editingUser && (
+                <>
+                  <div className="inv-field">
+                    <label className="inv-label inv-label-req">Password</label>
+                    <input name="password" type="password" className={`inv-input${errors.password ? " inv-input-error" : ""}`} value={formData.password} onChange={handleChange} placeholder="••••••••" disabled={isSubmitting} />
+                    {errors.password && <span className="inv-error-msg">{errors.password}</span>}
+                  </div>
+                  <div className="inv-field">
+                    <label className="inv-label inv-label-req">Confirm Password</label>
+                    <input name="confirmPassword" type="password" className={`inv-input${errors.confirmPassword ? " inv-input-error" : ""}`} value={formData.confirmPassword} onChange={handleChange} placeholder="••••••••" disabled={isSubmitting} />
+                    {errors.confirmPassword && <span className="inv-error-msg">{errors.confirmPassword}</span>}
+                  </div>
+                </>
+              )}
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Role</label>
+                <select name="roleId" value={formData.roleId} onChange={handleChange} className={`inv-select${errors.roleId ? " inv-input-error" : ""}`}>
+                  <option value="">Select Role</option>
+                  {roles.map((r) => <option key={r.id} value={r.id}>{r.roleName || r.roleCode}</option>)}
+                </select>
+                {errors.roleId && <span className="inv-error-msg">{errors.roleId}</span>}
+              </div>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input type="checkbox" name="isLocked" checked={formData.isLocked} onChange={handleChange} disabled={isSubmitting} />Lock account immediately</label>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
         </div>
-
-        <div className="formRow">
-          <label className="label">Is Locked</label>
-          <input type="checkbox" name="isLocked" checked={formData.isLocked} onChange={handleChange} className="checkbox" disabled={isSubmitting} />
-        </div>
-
-        {errors.submit && <div style={{ width: "100%", display: 'flex' }}><span className="error">{errors.submit}</span></div>}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
             {isSubmitting ? (editingUser ? 'Updating...' : 'Creating...') : (editingUser ? 'Update User' : 'Create User')}
           </button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
         </div>
-      </form>
-      <div onClick={() => params.setForm(false)}><Overlay /></div>
-    </section>
+      </div>
+    </div>
   );
 }
 
 // ==================== BUTTON ====================
 function Button({ params }: FormProps) {
-  return <button onClick={() => params.setForm(true)} className="submit-btn"><FaPlus style={{ marginRight: "8px" }} />Create User</button>;
+  return <button type="button" onClick={() => params.setForm(true)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New User</button>;
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, pointerEvents: "auto", transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, pointerEvents: "none", transition: "all 0.3s ease-out" };

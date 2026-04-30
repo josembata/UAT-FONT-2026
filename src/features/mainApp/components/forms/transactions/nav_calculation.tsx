@@ -4,17 +4,15 @@ import {
   FiActivity,
   FiCheckSquare,
   FiClock,
-  FiEye,
   FiLayers,
   FiRefreshCw,
-  FiSearch,
   FiShield,
   FiUploadCloud,
   FiUnlock,
 } from "react-icons/fi";
 import { RiDeleteBin5Line } from "react-icons/ri";
+import { ImStatsBars } from "react-icons/im";
 import Overlay from "../overlay";
-import "../table.css";
 import "./nav_control_pack.css";
 import useFunds from "../../../hooks/funds/useFunds";
 import useNavPrices, {
@@ -22,6 +20,7 @@ import useNavPrices, {
   type NavAuditEvent,
   type NavPrice,
 } from "../../../hooks/transactions/useNavPrices";
+import { DataTable, Badge, type Column } from "../DataTable";
 
 type NavCalculationFormState = {
   fundId: string;
@@ -363,6 +362,92 @@ export default function NavCalculation() {
 
   const latestCurrency = summary.latest?.fund?.baseCurrency?.currencyCode || "USD";
 
+  const navColumns: Column<NavPrice>[] = [
+    {
+      key: "packReference",
+      label: "Pack",
+      sortable: true,
+      width: "140px",
+      render: (v, row) => (
+        <div>
+          <div style={{ fontFamily: "var(--inv-font-display)", fontWeight: 700, fontSize: 13, color: "var(--inv-ink-900)" }}>{v}</div>
+          <small style={{ color: "var(--inv-ink-400)", fontSize: 11 }}>{row.navDate}</small>
+        </div>
+      ),
+    },
+    {
+      key: "fund",
+      label: "Fund",
+      sortable: true,
+      render: (v: any) => v?.fundName || v?.fundCode || `Fund ${v?.id}`,
+    },
+    {
+      key: "valuationDateUsed",
+      label: "Valuation Date",
+      sortable: true,
+      render: (v, row) => v || row.navDate,
+    },
+    {
+      key: "controlStatus",
+      label: "Status",
+      sortable: true,
+      render: (v) => {
+        const status = controlStatusLabels[v as NavPrice["controlStatus"]];
+        const variant = v === "PUBLISHED" || v === "APPROVED" ? "success" : v === "REJECTED" ? "danger" : v === "FROZEN" ? "info" : "warning";
+        return <Badge variant={variant}>{status}</Badge>;
+      },
+    },
+    {
+      key: "valuationSourceStatus",
+      label: "Valuation",
+      sortable: true,
+      render: (v) => {
+        const status = valuationStatusLabels[v as NavPrice["valuationSourceStatus"]];
+        const variant = v === "APPROVED" ? "success" : "warning";
+        return <Badge variant={variant}>{status}</Badge>;
+      },
+    },
+    {
+      key: "stalePriceStatus",
+      label: "Stale Check",
+      sortable: true,
+      render: (v, row) => {
+        const status = staleStatusLabels[v as NavPrice["stalePriceStatus"]];
+        const variant = v === "CLEAR" ? "success" : v === "EXCEPTION" ? "danger" : "info";
+        return (
+          <div>
+            <Badge variant={variant}>{status}</Badge>
+            <div style={{ fontSize: 11, color: "var(--inv-ink-400)", marginTop: 2 }}>
+              {row.stalePriceCount || 0} rows, {row.stalePriceDays || 0}d gap
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "feeAccrualIncluded",
+      label: "Fee Accrual",
+      render: (v, row) => {
+        const currencyCode = row.fund?.baseCurrency?.currencyCode || "USD";
+        return v ? formatCurrency(row.feeAccrualAmount, 2, currencyCode) : "Excluded";
+      },
+    },
+    {
+      key: "navPerUnit",
+      label: "NAV/Unit",
+      sortable: true,
+      render: (v, row) => {
+        const currencyCode = row.fund?.baseCurrency?.currencyCode || "USD";
+        return <span style={{ fontFamily: "monospace", fontWeight: 600 }}>{formatCurrency(v, 4, currencyCode)}</span>;
+      },
+    },
+    {
+      key: "approvedLevel",
+      label: "Approval",
+      render: (v, row) => `${v}/${row.requiredApprovalLevel}`,
+    },
+  ];
+
   return (
     <div className="nav-pack-page">
       <div className="nav-pack-layout">
@@ -373,8 +458,16 @@ export default function NavCalculation() {
                 <FiLayers />
                  NAV Control Pack
               </div>
-             
-            
+              <h1 className="nav-pack-title">A cleaner control room for governed valuation, approval, and publication.</h1>
+              <p className="nav-pack-copy">
+                Drive maker-checker NAV operations with a sharper register, clearer exceptions, and a more executive view of valuation
+                readiness across funds and dealing dates.
+              </p>
+              <div className="nav-pack-inline">
+                <span className={pillClass("PUBLISHED")}>{summary.published} published</span>
+                <span className={pillClass("FROZEN")}>{summary.frozen} frozen</span>
+                <span className={pillClass("EXCEPTION")}>{summary.staleExceptions} stale exceptions</span>
+              </div>
             </div>
 
             <aside className="nav-pack-hero-panel">
@@ -413,7 +506,7 @@ export default function NavCalculation() {
                   New NAV Pack
                 </button>
               </div>
-              <div className="nav-pack-callout">
+              <div className="nav-pack-callout !text-white">
                 Use the status filter to separate draft packs from published or frozen ones. Signoff remains visible as a separate control even after publication.
               </div>
             </aside>
@@ -433,71 +526,39 @@ export default function NavCalculation() {
 
         <section className="nav-pack-body-grid">
           <div className="nav-pack-card">
-            <div className="nav-pack-table-toolbar">
-              <div>
-                <h3 className="nav-pack-card-title">NAV Control Register</h3>
-                <p className="nav-pack-card-copy">Monitor source approval, stale exceptions, fee inclusion, maker-checker progress, and publication lifecycle in one register.</p>
+            <div className="inv-toolbar" style={{ marginBottom: 16 }}>
+              <div className="inv-toolbar-left">
+                <div className="inv-toolbar-title">NAV Control Register</div>
+                <div className="inv-toolbar-sub">Monitor source approval, stale exceptions, fee inclusion, maker-checker progress, and publication lifecycle</div>
               </div>
-              <div className="nav-pack-table-actions">
-                <div className="nav-pack-searchbox">
-                  <FiSearch />
-                  <input className="nav-pack-input" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search pack, fund, date, or status" />
+              <div className="inv-toolbar-right">
+                <div className="inv-stats-pill">
+                  <ImStatsBars style={{ width: 13, height: 13 }} />
+                  <span>{filteredRows.length} pack{filteredRows.length === 1 ? "" : "s"}</span>
                 </div>
-                <span className="nav-pack-table-meta">{filteredRows.length} pack{filteredRows.length === 1 ? "" : "s"}</span>
+                <div className="inv-search-wrap">
+                  <input
+                    className="inv-search"
+                    placeholder="Search pack, fund, date, or status…"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                  />
+                </div>
               </div>
             </div>
 
             {filteredRows.length === 0 ? (
               <EmptyState title="No NAV packs in this scope" copy="Create a new control pack to start the governed NAV workflow for a fund and date." actionLabel="Create NAV Pack" onAction={() => setFormOpen(true)} />
             ) : (
-              <div className="tblBox">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Pack</th>
-                      <th>Fund</th>
-                      <th>Date</th>
-                      <th>Status</th>
-                      <th>Valuation</th>
-                      <th>Stale Check</th>
-                      <th>Fee Accrual</th>
-                      <th>NAV/Unit</th>
-                      <th>Approval</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredRows.map((row) => {
-                      const currencyCode = row.fund?.baseCurrency?.currencyCode || "USD";
-                      return (
-                        <tr key={row.id}>
-                          <td>
-                            <div><strong>{row.packReference}</strong></div>
-                            <small>{row.navDate}</small>
-                          </td>
-                          <td>{row.fund?.fundName || row.fund?.fundCode || `Fund ${row.fund?.id}`}</td>
-                          <td>{row.valuationDateUsed || row.navDate}</td>
-                          <td><span className={pillClass(row.controlStatus)}>{controlStatusLabels[row.controlStatus]}</span></td>
-                          <td><span className={pillClass(row.valuationSourceStatus)}>{valuationStatusLabels[row.valuationSourceStatus]}</span></td>
-                          <td>
-                            <div><span className={pillClass(row.stalePriceStatus)}>{staleStatusLabels[row.stalePriceStatus]}</span></div>
-                            <small>{row.stalePriceCount || 0} rows, {row.stalePriceDays || 0} day gap</small>
-                          </td>
-                          <td className="nav-pack-tabular">{row.feeAccrualIncluded ? formatCurrency(row.feeAccrualAmount, 2, currencyCode) : "Excluded"}</td>
-                          <td className="nav-pack-tabular">{formatCurrency(row.navPerUnit, 4, currencyCode)}</td>
-                          <td>{row.approvedLevel}/{row.requiredApprovalLevel}</td>
-                          <td>
-                            <div className="actions-column">
-                              <span className="action-button" title="View pack" onClick={() => void openDetail(row.id)} style={{ cursor: "pointer", color: "#1e78a3" }}><FiEye /></span>
-                              <span className="action-button" title="Delete pack" onClick={() => void handleDelete(row.id)} style={{ cursor: "pointer", color: "#b54a3f" }}><RiDeleteBin5Line /></span>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                data={filteredRows}
+                columns={navColumns}
+                rowKey="id"
+                loading={loading}
+                onView={(row) => void openDetail(row.id)}
+                onDelete={(row) => void handleDelete(row.id)}
+                emptyMessage="No NAV packs found"
+              />
             )}
           </div>
 
@@ -684,30 +745,22 @@ export default function NavCalculation() {
                   {auditTrail.length === 0 ? (
                     <EmptyState title="No audit events recorded yet" copy="Once the pack moves through valuation approval, submission, approval, publication, and signoff, events will appear here." />
                   ) : (
-                    <div className="tblBox">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>When</th>
-                            <th>Action</th>
-                            <th>By</th>
-                            <th>Status</th>
-                            <th>Comment</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {auditTrail.map((event) => (
-                            <tr key={event.id}>
-                              <td>{formatDateTime(event.performedAt)}</td>
-                              <td>{event.action.replaceAll("_", " ")}</td>
-                              <td>{userLabel(event.performedBy)}</td>
-                              <td>{event.fromStatus || "-"} {event.toStatus ? `→ ${event.toStatus}` : ""}</td>
-                              <td>{event.commentText || event.eventDetails || "-"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <DataTable
+                      data={auditTrail}
+                      columns={[
+                        { key: "performedAt", label: "When", sortable: true, render: (v) => formatDateTime(v) },
+                        { key: "action", label: "Action", sortable: true, render: (v) => (v as string).replaceAll("_", " ") },
+                        { key: "performedBy", label: "By", render: (v: any) => userLabel(v) },
+                        { 
+                          key: "fromStatus", 
+                          label: "Status", 
+                          render: (v, row) => `${v || "-"}${row.toStatus ? ` → ${row.toStatus}` : ""}` 
+                        },
+                        { key: "commentText", label: "Comment", render: (v, row) => v || row.eventDetails || "-" },
+                      ]}
+                      rowKey="id"
+                      emptyMessage="No audit events"
+                    />
                   )}
                 </div>
 

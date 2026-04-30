@@ -1,11 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import Overlay from "../overlay";
+import { useState, useEffect } from "react";
 import { ImStatsBars } from "react-icons/im";
 import { FaCalendarCheck, FaCalendarTimes } from "react-icons/fa";
 import useBusinessCalendar from "../../../hooks/master_setup/useBusinessCalendar";
 import type { BusinessCalendarEntry, CreateBusinessCalendarDTO } from "../../../hooks/master_setup/useBusinessCalendar";
+import { Badge, DataTable, type Column } from "../DataTable";
 
 interface FormProps {
   params: {
@@ -114,27 +112,8 @@ export default function BusinessCalendarForm() {
 
 // ===================== DATA TABLE =====================
 function Data({ params }: DataProps) {
-  const [sortField, setSortField] = useState<keyof BusinessCalendarEntry>("businessDate");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedYear, setSelectedYear] = useState<string>("2026");
-
-  const handleSortClick = (field: keyof BusinessCalendarEntry) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  };
-
-  const SortIcon = ({ field }: { field: keyof BusinessCalendarEntry }) => {
-    if (sortField !== field)
-      return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc"
-      ? <FaArrowUpLong style={{ marginLeft: 5 }} />
-      : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
 
   const filteredData = params.calendar.filter((row) => {
     const matchesSearch = Object.values(row).some((value) =>
@@ -157,25 +136,6 @@ function Data({ params }: DataProps) {
   const businessDaysCount = params.calendar.filter(r => r.isBusinessDay && r.businessDate.startsWith(selectedYear)).length;
   const holidaysCount = params.calendar.filter(r => !r.isBusinessDay && r.businessDate.startsWith(selectedYear)).length;
 
-  const sortedData = [...filteredData].sort((a, b) => {
-    const aValue = a[sortField];
-    const bValue = b[sortField];
-
-    if (typeof aValue === "string" && typeof bValue === "string") {
-      return sortDirection === "asc"
-        ? aValue.localeCompare(bValue)
-        : bValue.localeCompare(aValue);
-    }
-
-    if (typeof aValue === "boolean" && typeof bValue === "boolean") {
-      return sortDirection === "asc"
-        ? Number(aValue) - Number(bValue)
-        : Number(bValue) - Number(aValue);
-    }
-
-    return 0;
-  });
-
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
@@ -188,40 +148,71 @@ function Data({ params }: DataProps) {
 
   const years = Array.from(new Set(params.calendar.map(r => r.businessDate.substring(0, 4)))).sort();
 
+  const columns: Column<BusinessCalendarEntry>[] = [
+    {
+      key: "businessDate",
+      label: "Date",
+      sortable: true,
+      width: "170px",
+      render: (value) => <span style={{ fontWeight: 600, color: "var(--inv-ink-900)" }}>{formatDate(String(value))}</span>,
+    },
+    {
+      key: "isBusinessDay",
+      label: "Status",
+      sortable: true,
+      width: "150px",
+      render: (value) => value
+        ? <Badge variant="success"><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><FaCalendarCheck />Business Day</span></Badge>
+        : <Badge variant="danger"><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><FaCalendarTimes />Non-Business</span></Badge>,
+    },
+    {
+      key: "holidayName",
+      label: "Holiday Name",
+      sortable: true,
+      width: "220px",
+      render: (value) => value || "—",
+    },
+    {
+      key: "remarks",
+      label: "Remarks",
+      sortable: true,
+      render: (value) => value || "—",
+    },
+  ];
+
   return (
-    <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Business Calendar</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{visibleCount} of {totalCount} Days</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right">
-          <button onClick={params.onOpenCreate} className="submit-btn" type="button">
-            Add Entry
-          </button>
-          
-          <button 
-            className="submit-btn" 
-            onClick={params.onRefresh}
-            style={{ marginLeft: '10px', backgroundColor: '#64748b' }}
-            disabled={params.loading}
-          >
-            {params.loading ? 'Refreshing...' : '🔄 Refresh'}
-          </button>
-
-          <div className="table-search">
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">Business Calendar</div>
+          <div className="inv-toolbar-sub">Master Setup</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{visibleCount} / {totalCount}</span>
+          </div>
+          <div className="inv-search-wrap">
             <input
+              className="inv-search"
               type="text"
               placeholder="Search calendar..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+          <button 
+            type="button"
+            className="inv-action-btn inv-action-btn-secondary" 
+            onClick={params.onRefresh}
+            disabled={params.loading}
+          >
+            <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
+          </button>
+          <button onClick={params.onOpenCreate} className="inv-btn-create" type="button">
+            <span className="inv-btn-create-icon">+</span>
+            Add Entry
+          </button>
         </div>
       </div>
 
@@ -229,8 +220,7 @@ function Data({ params }: DataProps) {
         display: 'grid', 
         gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', 
         gap: '15px', 
-        marginBottom: '20px',
-        padding: '0 5px'
+        margin: '0 18px 20px',
       }}>
         <div style={{
           backgroundColor: '#f8fafc',
@@ -258,9 +248,9 @@ function Data({ params }: DataProps) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 5px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 18px', flexWrap: 'wrap' }}>
         <select
-          className="select dbColor"
+          className="inv-select"
           value={selectedYear}
           onChange={(e) => setSelectedYear(e.target.value)}
           style={{ padding: '6px 15px', fontSize: '13px', width: 'auto' }}
@@ -272,22 +262,25 @@ function Data({ params }: DataProps) {
 
         <button 
           onClick={() => params.setFilterType("all")}
-          className={params.filterType === "all" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
+          type="button"
+          className="inv-action-btn inv-action-btn-primary"
+          style={{ opacity: params.filterType === "all" ? 1 : 0.75 }}
         >
           All Days
         </button>
         <button 
+          type="button"
           onClick={() => params.setFilterType("business")}
-          className={params.filterType === "business" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
+          className="inv-action-btn inv-action-btn-success"
+          style={{ opacity: params.filterType === "business" ? 1 : 0.75 }}
         >
           Business Days
         </button>
         <button 
+          type="button"
           onClick={() => params.setFilterType("holiday")}
-          className={params.filterType === "holiday" ? "submit pbColor lColor1" : "submit"}
-          style={{ padding: '6px 15px', fontSize: '13px' }}
+          className="inv-action-btn inv-action-btn-danger"
+          style={{ opacity: params.filterType === "holiday" ? 1 : 0.75 }}
         >
           Non-Business Days
         </button>
@@ -299,62 +292,15 @@ function Data({ params }: DataProps) {
         </div>
       )}
 
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => handleSortClick("businessDate")}>
-              Date <SortIcon field="businessDate" />
-            </th>
-            <th onClick={() => handleSortClick("isBusinessDay")}>
-              Status <SortIcon field="isBusinessDay" />
-            </th>
-            <th onClick={() => handleSortClick("holidayName")}>
-              Holiday Name <SortIcon field="holidayName" />
-            </th>
-            <th onClick={() => handleSortClick("remarks")}>
-              Remarks <SortIcon field="remarks" />
-            </th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {sortedData.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td><strong>{formatDate(row.businessDate)}</strong></td>
-              <td>
-                <span className={row.isBusinessDay ? "is-active" : "is-deactive"} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  {row.isBusinessDay ? <FaCalendarCheck /> : <FaCalendarTimes />}
-                  {row.isBusinessDay ? "Business Day" : "Non-Business"}
-                </span>
-              </td>
-              <td>{row.holidayName || "-"}</td>
-              <td>{row.remarks || "-"}</td>
-              <td>
-                <div className="actions-column">
-                  <span 
-                    className="action-button" 
-                    title="Delete"
-                    onClick={() => params.onDelete(row.id)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <RiDeleteBin5Line />
-                  </span>
-                  <span className="action-button" title="Edit" onClick={() => params.onEdit(row)} style={{ cursor: 'pointer' }}>
-                    <HiOutlinePencilSquare />
-                  </span>
-                </div>
-              </td>
-            </tr>
-          ))}
-
-          {sortedData.length === 0 && !params.loading && (
-            <tr>
-              <td colSpan={5} className="no-results">No results found</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <DataTable
+        data={filteredData}
+        columns={columns}
+        rowKey="id"
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No calendar entries found"
+      />
     </div>
   );
 }
@@ -459,119 +405,52 @@ function Form({ params, onSave, editingEntry, setEditingEntry }: FormExtendedPro
     }
   };
 
+  if (!params.form) return null;
   return (
-    <section style={
-      params.form
-        ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1 }
-        : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }
-    }>
-      <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <h3 style={{ marginBottom: '20px', textAlign: 'center', color: '#333' }}>
-          {editingEntry ? 'Edit Calendar Entry' : 'Add Calendar Entry'}
-        </h3>
-
-        <div className="formRow">
-          <label className="label">Business Date *</label>
-          <input 
-            type="date" 
-            name="businessDate" 
-            value={formData.businessDate} 
-            onChange={handleChange} 
-            className="input dbColor"
-            disabled={isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.businessDate && <span className="error">{errors.businessDate}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Is Business Day</label>
-          <input 
-            type="checkbox" 
-            name="isBusinessDay" 
-            checked={formData.isBusinessDay} 
-            onChange={handleChange}
-            className="checkbox"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div className="formRow">
-          <label className="label">Holiday Name {!formData.isBusinessDay && '*'}</label>
-          <input 
-            name="holidayName" 
-            value={formData.holidayName} 
-            onChange={handleChange} 
-            className="input dbColor"
-            placeholder={!formData.isBusinessDay ? "e.g., Christmas Day" : "Optional"}
-            maxLength={200}
-            disabled={formData.isBusinessDay || isSubmitting}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.holidayName && <span className="error">{errors.holidayName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Remarks</label>
-          <textarea
-            name="remarks"
-            value={formData.remarks}
-            onChange={handleChange}
-            className="input dbColor"
-            rows={3}
-            placeholder="Additional notes..."
-            disabled={isSubmitting}
-          />
-        </div>
-
-        {errors.submit && (
-          <div style={{ width: "100%", display: 'flex', marginBottom: '10px' }}>
-            <span className="error">{errors.submit}</span>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { setEditingEntry(null); params.setForm(false); } }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingEntry ? "Edit Calendar Entry" : "New Calendar Entry"}</div>
+              <div className="inv-modal-subtitle">Define business days, holidays, and calendar remarks.</div>
+            </div>
           </div>
-        )}
-
-        <div className="formRowSubmit">
-          <button 
-            type="button" 
-            className="submit pbColor lColor1" 
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? 'Saving...' : (editingEntry ? 'Update Entry' : 'Save Entry')}
-          </button>
-
-          <button 
-            type="button" 
-            className="submit lColor1 cancel-button" 
-            onClick={() => { setEditingEntry(null); params.setForm(false); }}
-            disabled={isSubmitting}
-          >
-            Cancel
+          <button className="inv-modal-close" onClick={() => { setEditingEntry(null); params.setForm(false); }}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Calendar Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Business Date</label>
+                <input type="date" name="businessDate" value={formData.businessDate} onChange={handleChange} className={`inv-input${errors.businessDate ? " inv-input-error" : ""}`} disabled={isSubmitting} />
+                {errors.businessDate && <span className="inv-error-msg">{errors.businessDate}</span>}
+              </div>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input type="checkbox" name="isBusinessDay" checked={formData.isBusinessDay} onChange={handleChange} disabled={isSubmitting} />Marked as business day</label>
+              </div>
+              <div className="inv-field">
+                <label className="inv-label">{`Holiday Name${!formData.isBusinessDay ? " *" : ""}`}</label>
+                <input name="holidayName" value={formData.holidayName} onChange={handleChange} className={`inv-input${errors.holidayName ? " inv-input-error" : ""}`} placeholder={!formData.isBusinessDay ? "e.g., Christmas Day" : "Optional"} maxLength={200} disabled={formData.isBusinessDay || isSubmitting} />
+                {errors.holidayName && <span className="inv-error-msg">{errors.holidayName}</span>}
+              </div>
+              <div className="inv-field inv-form-col-span-2">
+                <label className="inv-label">Remarks</label>
+                <textarea name="remarks" value={formData.remarks} onChange={handleChange} className="inv-textarea" rows={3} placeholder="Additional notes..." disabled={isSubmitting} />
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => { setEditingEntry(null); params.setForm(false); }} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? "Saving..." : (editingEntry ? "Update Entry" : "Save Entry")}
           </button>
         </div>
-      </form>
-
-      <div onClick={() => { setEditingEntry(null); params.setForm(false); }}>
-        <Overlay />
       </div>
-    </section>
+    </div>
   );
 }
-
-const showTransitionAnime: React.CSSProperties = {
-  position: "fixed",
-  top: "0px",
-  left: "0px",
-  opacity: 1,
-  transition: "all 0.3s ease-out",
-};
-
-const hideTransitionAnime: React.CSSProperties = {
-  position: "fixed",
-  top: "500px",
-  left: "50px",
-  opacity: 0,
-  transition: "all 0.3s ease-out",
-};

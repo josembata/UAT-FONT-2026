@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
-import { CreateButton, RefreshButton } from "../CreateButton";
-import { FaArrowDownLong, FaArrowUpLong, FaPenToSquare, FaPlus } from "react-icons/fa6";
+import { FaPenToSquare } from "react-icons/fa6";
 import { ImStatsBars } from "react-icons/im";
-import Overlay from "../overlay";
+import { RiDeleteBin5Line } from "react-icons/ri";
 import useInvestmentInstruments, { type InvestmentInstrument, type SaveInvestmentInstrumentDTO } from "../../../hooks/transactions/useInvestmentInstruments";
 import useInvestmentAssetClasses, { type InvestmentAssetClass } from "../../../hooks/transactions/useInvestmentAssetClasses";
+import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../DataTable";
+import { CreateButton } from "../CreateButton";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -152,9 +152,6 @@ function InstrumentTable({
   onEdit: (instrument: InvestmentInstrument) => void;
   onDelete: (id: number) => void;
 }) {
-  const [sortField, setSortField] = useState<keyof InvestmentInstrument>("instrumentCode");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-
   const filteredRows = useMemo(() => rows.filter((row) => {
     const assetClassLabel = assetClassNameByCode[row.assetClass] || row.assetClass;
     const haystack = [row.instrumentCode, row.instrumentName, row.assetClass, assetClassLabel, row.issuerName || "", row.marketName || "", row.shariahStatus, row.riskBucket || "", row.valuationMethod].join(" ").toLowerCase();
@@ -162,98 +159,85 @@ function InstrumentTable({
     const matchesAssetClass = assetClassFilter === "all" || row.assetClass === assetClassFilter;
     return matchesSearch && matchesAssetClass;
   }), [rows, searchTerm, assetClassFilter, assetClassNameByCode]);
-
-  const sortedRows = useMemo(() => [...filteredRows].sort((left, right) => {
-    const leftValue = String(left[sortField] ?? "");
-    const rightValue = String(right[sortField] ?? "");
-    return sortDirection === "asc" ? leftValue.localeCompare(rightValue) : rightValue.localeCompare(leftValue);
-  }), [filteredRows, sortField, sortDirection]);
-
-  const toggleSort = (field: keyof InvestmentInstrument) => {
-    if (sortField === field) {
-      setSortDirection((current) => current === "asc" ? "desc" : "asc");
-      return;
-    }
-    setSortField(field);
-    setSortDirection("asc");
-  };
-
-  const SortIcon = ({ field }: { field: keyof InvestmentInstrument }) => {
-    if (sortField !== field) return <FaArrowDownLong style={{ opacity: 0.3, marginLeft: 5 }} />;
-    return sortDirection === "asc" ? <FaArrowUpLong style={{ marginLeft: 5 }} /> : <FaArrowDownLong style={{ marginLeft: 5 }} />;
-  };
+  const columns: Column<InvestmentInstrument>[] = [
+    { key: "instrumentCode", label: "Code", sortable: true, width: "140px", render: (value) => <span className="font-semibold text-[var(--color-ink-950)]">{value}</span> },
+    {
+      key: "instrumentName",
+      label: "Instrument",
+      sortable: true,
+      render: (value, row) => (
+        <div>
+          <div className="font-semibold text-[var(--color-ink-950)]">{value}</div>
+          <div className="mt-1 text-xs text-[var(--color-slate-500)]">
+            {(row.couponRate != null ? `Coupon ${row.couponRate}%` : row.yieldRate != null ? `Yield ${row.yieldRate}%` : "No coupon/yield")}
+            {row.maturityDate ? ` | Matures ${row.maturityDate}` : ""}
+          </div>
+        </div>
+      ),
+    },
+    { key: "assetClass", label: "Asset Class", sortable: true, render: (value) => assetClassNameByCode[String(value)] || value },
+    { key: "issuerName", label: "Issuer", sortable: true, render: (value) => value || "-" },
+    { key: "marketName", label: "Market", render: (value) => value || "-" },
+    { key: "shariahStatus", label: "Shariah", sortable: true, render: (value) => <Badge variant={value === "COMPLIANT" ? "success" : value === "NON_COMPLIANT" ? "danger" : "warning"}>{String(value)}</Badge> },
+    { key: "relatedParty", label: "Related Party", sortable: true, render: (value) => <Badge variant={value ? "warning" : "info"}>{value ? "Tagged" : "Independent"}</Badge> },
+    { key: "valuationMethod", label: "Valuation", sortable: true },
+    { key: "isActive", label: "Status", sortable: true, render: (value) => <Badge variant={value ? "success" : "danger"}>{value ? "Active" : "Inactive"}</Badge> },
+    {
+      key: "id",
+      label: "Actions",
+      width: "120px",
+      align: "right",
+      render: (_, row) => (
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            className="rounded-[14px] bg-[linear-gradient(135deg,#0d3b66,#1f7a8c)] p-2.5 text-white shadow-[0_8px_18px_rgba(13,59,102,0.14)] transition-all hover:-translate-y-0.5"
+            title="Edit"
+            onClick={() => onEdit(row)}
+          >
+            <FaPenToSquare />
+          </button>
+          <button
+            type="button"
+            className="rounded-[14px] bg-[linear-gradient(135deg,#8f2d56,#c73e1d)] p-2.5 text-white shadow-[0_8px_18px_rgba(143,45,86,0.13)] transition-all hover:-translate-y-0.5"
+            title="Delete"
+            onClick={() => onDelete(row.id)}
+          >
+            <RiDeleteBin5Line />
+          </button>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="p-0">
-      <div className="top-sub-container-left">
-        <h2 className="heading">
-          <span>Investment Instrument Master</span>
-          <span className="gradient-line"></span>
-          <span className="data-stats">
-            <ImStatsBars style={{ fontSize: "15px" }} />
-            <span>{filteredRows.length} of {rows.length} Instruments</span>
-          </span>
-        </h2>
-
-        <div className="top-sub-container-right" style={{ gap: "10px", flexWrap: "wrap" }}>
-          <button type="button" onClick={onCreate} className="submit-btn"><FaPlus style={{ marginRight: "8px" }} />New Instrument</button>
-          <div className="table-search"><input type="text" placeholder="Search instruments..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} /></div>
+      <TableContainer
+        title="Investment Instrument Master"
+        subtitle="Security Catalog"
+        stats={
+          <StatsPill>
+            <ImStatsBars className="h-4 w-4 text-[var(--color-gold-500)]" />
+            <span className="text-sm font-semibold">{filteredRows.length} of {rows.length} Instruments</span>
+          </StatsPill>
+        }
+        actions={
+          <>
+            <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search instruments..." />
+            <CreateButton onClick={onCreate}>New Instrument</CreateButton>
+          </>
+        }
+      >
+        <div className="mb-4 flex flex-wrap gap-3">
+          <select className="select dbColor min-w-[240px]" value={assetClassFilter} onChange={(event) => setAssetClassFilter(event.target.value)}>
+            <option value="all">All Asset Classes</option>
+            {assetClasses.map((option) => <option key={option.id} value={option.assetClassCode}>{option.assetClassName}</option>)}
+          </select>
+          {assetClassesLoading && <span className="self-center text-sm text-[var(--color-slate-500)]">Loading asset classes...</span>}
         </div>
-      </div>
-
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px" }}>
-        <select className="select dbColor" value={assetClassFilter} onChange={(event) => setAssetClassFilter(event.target.value)} style={{ padding: "6px 15px", fontSize: "13px", width: "auto" }}>
-          <option value="all">All Asset Classes</option>
-          {assetClasses.map((option) => <option key={option.id} value={option.assetClassCode}>{option.assetClassName}</option>)}
-        </select>
-        {assetClassesLoading && <span style={{ fontSize: "12px", color: "#64748b", alignSelf: "center" }}>Loading asset classes...</span>}
-      </div>
-
-      {error && <div style={{ marginBottom: "12px", color: "#b91c1c", backgroundColor: "#fee2e2", border: "1px solid #fecaca", borderRadius: "8px", padding: "8px 10px" }}>{error}</div>}
-
-      <table className="table">
-        <thead>
-          <tr className="th-row">
-            <th className="round-top-left-corner" onClick={() => toggleSort("instrumentCode")}>Code <SortIcon field="instrumentCode" /></th>
-            <th onClick={() => toggleSort("instrumentName")}>Instrument <SortIcon field="instrumentName" /></th>
-            <th onClick={() => toggleSort("assetClass")}>Asset Class <SortIcon field="assetClass" /></th>
-            <th onClick={() => toggleSort("issuerName")}>Issuer <SortIcon field="issuerName" /></th>
-            <th>Market</th>
-            <th>Shariah</th>
-            <th>Related Party</th>
-            <th>Valuation</th>
-            <th>Status</th>
-            <th className="round-top-right-corner">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedRows.map((row) => (
-            <tr key={row.id} className="td-row">
-              <td>{row.instrumentCode}</td>
-              <td>
-                <div style={{ fontWeight: 700 }}>{row.instrumentName}</div>
-                <div style={{ fontSize: "12px", color: "#64748b" }}>
-                  {(row.couponRate != null ? `Coupon ${row.couponRate}%` : row.yieldRate != null ? `Yield ${row.yieldRate}%` : "No coupon/yield")} {row.maturityDate ? `| Matures ${row.maturityDate}` : ""}
-                </div>
-              </td>
-              <td>{assetClassNameByCode[row.assetClass] || row.assetClass}</td>
-              <td>{row.issuerName || "-"}</td>
-              <td>{row.marketName || "-"}</td>
-              <td><span className={row.shariahStatus === "COMPLIANT" ? "is-active" : row.shariahStatus === "NON_COMPLIANT" ? "is-deactive" : "is-pending"}>{row.shariahStatus}</span></td>
-              <td><span className={row.relatedParty ? "is-pending" : "is-active"}>{row.relatedParty ? "Tagged" : "Independent"}</span></td>
-              <td>{row.valuationMethod}</td>
-              <td><span className={row.isActive ? "is-active" : "is-deactive"}>{row.isActive ? "Active" : "Inactive"}</span></td>
-              <td>
-                <div className="actions-column">
-                  <span className="action-button" title="Edit" onClick={() => onEdit(row)} style={{ cursor: "pointer", color: "#2563eb" }}><FaPenToSquare /></span>
-                  <span className="action-button" title="Delete" onClick={() => onDelete(row.id)} style={{ cursor: "pointer", color: "#ef4444" }}><RiDeleteBin5Line /></span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {sortedRows.length === 0 && <tr><td colSpan={10} className="no-results">{loading ? "Loading..." : "No investment instruments found"}</td></tr>}
-        </tbody>
-      </table>
+        {error && <div style={{ marginBottom: "12px", color: "#b91c1c", backgroundColor: "#fee2e2", border: "1px solid #fecaca", borderRadius: "8px", padding: "8px 10px" }}>{error}</div>}
+        <DataTable data={filteredRows} columns={columns} rowKey="id" loading={loading} emptyMessage="No investment instruments found" />
+      </TableContainer>
     </div>
   );
 }
@@ -364,52 +348,90 @@ function InstrumentModal({
     }
   };
 
+  if (!params.form) return null;
+
+  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
+    <div className="inv-field">
+      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
+      {children}
+      {error && <span className="inv-error-msg">{error}</span>}
+    </div>
+  );
+
   return (
-    <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1 } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}>
-      <form className="form" onSubmit={(event) => event.preventDefault()}>
-        <h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingInstrument ? "Edit Investment Instrument" : "New Investment Instrument"}</h3>
-
-        <div className="formRow"><label className="label">Instrument Code *</label><input className="input dbColor" name="instrumentCode" value={formData.instrumentCode} onChange={handleChange} /></div>
-        {errors.instrumentCode && <span className="error">{errors.instrumentCode}</span>}
-
-        <div className="formRow"><label className="label">Instrument Name *</label><input className="input dbColor" name="instrumentName" value={formData.instrumentName} onChange={handleChange} /></div>
-        {errors.instrumentName && <span className="error">{errors.instrumentName}</span>}
-
-        <div className="formRow"><label className="label">Asset Class *</label><select className="select dbColor" name="assetClass" value={formData.assetClass} onChange={handleChange} disabled={assetClasses.length === 0}><option value="">Select Asset Class</option>{assetClasses.map((option) => <option key={option.id} value={option.assetClassCode}>{option.assetClassName}</option>)}</select></div>
-        {assetClasses.length === 0 && <span className="error">Create an active investment asset class before saving instruments</span>}
-        <div className="formRow"><label className="label">Issuer</label><input className="input dbColor" name="issuerName" value={formData.issuerName} onChange={handleChange} /></div>
-
-        <div className="formRow"><label className="label">Maturity Date</label><input type="date" className="input dbColor" name="maturityDate" value={formData.maturityDate} onChange={handleChange} /></div>
-        <div className="formRow"><label className="label">Market</label><input className="input dbColor" name="marketName" value={formData.marketName} onChange={handleChange} /></div>
-
-        <div className="formRow"><label className="label">Coupon %</label><input type="number" min="0" step="0.0001" className="input dbColor" name="couponRate" value={formData.couponRate} onChange={handleChange} /></div>
-        <div className="formRow"><label className="label">Yield %</label><input type="number" min="0" step="0.0001" className="input dbColor" name="yieldRate" value={formData.yieldRate} onChange={handleChange} /></div>
-
-        <div className="formRow"><label className="label">Shariah Status *</label><select className="select dbColor" name="shariahStatus" value={formData.shariahStatus} onChange={handleChange}>{shariahStatusOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></div>
-        <div className="formRow"><label className="label">Risk Bucket</label><select className="select dbColor" name="riskBucket" value={formData.riskBucket} onChange={handleChange}><option value="">Select Risk Bucket</option>{riskBucketOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></div>
-
-        <div className="formRow"><label className="label">Valuation Method *</label><select className="select dbColor" name="valuationMethod" value={formData.valuationMethod} onChange={handleChange}>{valuationMethodOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></div>
-        <div className="formRow"><label className="label">Settlement Rule</label><select className="select dbColor" name="settlementRule" value={formData.settlementRule} onChange={handleChange}><option value="">Select Settlement Rule</option>{settlementRuleOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></div>
-
-        <div className="formRow"><label className="label">Settlement Cycle Days</label><input type="number" min="0" className="input dbColor" name="settlementCycleDays" value={formData.settlementCycleDays} onChange={handleChange} /></div>
-        {errors.settlementCycleDays && <span className="error">{errors.settlementCycleDays}</span>}
-
-        <div className="formRow"><label className="label">Related Party</label><input type="checkbox" className="checkbox" name="relatedParty" checked={formData.relatedParty} onChange={handleChange} /></div>
-        <div className="formRow"><label className="label">Active</label><input type="checkbox" className="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} /></div>
-
-        <div className="formRow"><label className="label">Notes</label><textarea className="input dbColor" rows={3} name="notes" value={formData.notes} onChange={handleChange} /></div>
-
-        {errors.submit && <span className="error">{errors.submit}</span>}
-
-        <div className="formRowSubmit">
-          <button type="button" className="submit pbColor lColor1" onClick={() => void handleSubmit()} disabled={isSubmitting}>{isSubmitting ? "Saving..." : editingInstrument ? "Update Instrument" : "Save Instrument"}</button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={closeForm} disabled={isSubmitting}>Cancel</button>
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) closeForm(); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div className="inv-modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 19h16" />
+                <path d="M4 15l4-4 4 3 6-8" />
+              </svg>
+            </div>
+            <div>
+              <div className="inv-modal-title">{editingInstrument ? "Edit Investment Instrument" : "New Investment Instrument"}</div>
+              <div className="inv-modal-subtitle">{editingInstrument ? `Updating ${editingInstrument.instrumentCode}` : "Capture investment instrument identity and pricing rules"}</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" type="button" onClick={closeForm}>×</button>
         </div>
-      </form>
-      <div onClick={closeForm}><Overlay /></div>
-    </section>
+
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Identity</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <F label="Instrument Code" req error={errors.instrumentCode}><input className={`inv-input${errors.instrumentCode ? " inv-input-error" : ""}`} name="instrumentCode" value={formData.instrumentCode} onChange={handleChange} /></F>
+              <F label="Instrument Name" req error={errors.instrumentName}><input className={`inv-input${errors.instrumentName ? " inv-input-error" : ""}`} name="instrumentName" value={formData.instrumentName} onChange={handleChange} /></F>
+              <F label="Asset Class" req error={assetClasses.length === 0 ? "Create an active investment asset class before saving instruments" : undefined}>
+                <select className="inv-select" name="assetClass" value={formData.assetClass} onChange={handleChange} disabled={assetClasses.length === 0}>
+                  <option value="">Select asset class...</option>
+                  {assetClasses.map((option) => <option key={option.id} value={option.assetClassCode}>{option.assetClassName}</option>)}
+                </select>
+              </F>
+              <F label="Issuer"><input className="inv-input" name="issuerName" value={formData.issuerName} onChange={handleChange} /></F>
+              <F label="Maturity Date"><input type="date" className="inv-input" name="maturityDate" value={formData.maturityDate} onChange={handleChange} /></F>
+              <F label="Market"><input className="inv-input" name="marketName" value={formData.marketName} onChange={handleChange} /></F>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Pricing & Risk</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <F label="Coupon %"><input type="number" min="0" step="0.0001" className="inv-input" name="couponRate" value={formData.couponRate} onChange={handleChange} /></F>
+              <F label="Yield %"><input type="number" min="0" step="0.0001" className="inv-input" name="yieldRate" value={formData.yieldRate} onChange={handleChange} /></F>
+              <F label="Shariah Status" req><select className="inv-select" name="shariahStatus" value={formData.shariahStatus} onChange={handleChange}>{shariahStatusOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></F>
+              <F label="Risk Bucket"><select className="inv-select" name="riskBucket" value={formData.riskBucket} onChange={handleChange}><option value="">Select risk bucket...</option>{riskBucketOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></F>
+              <F label="Valuation Method" req><select className="inv-select" name="valuationMethod" value={formData.valuationMethod} onChange={handleChange}>{valuationMethodOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></F>
+              <F label="Settlement Rule"><select className="inv-select" name="settlementRule" value={formData.settlementRule} onChange={handleChange}><option value="">Select settlement rule...</option>{settlementRuleOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></F>
+              <F label="Settlement Cycle Days" error={errors.settlementCycleDays}><input type="number" min="0" className={`inv-input${errors.settlementCycleDays ? " inv-input-error" : ""}`} name="settlementCycleDays" value={formData.settlementCycleDays} onChange={handleChange} /></F>
+            </div>
+            <div className="inv-checkbox-group" style={{ padding: "10px 14px", background: "var(--inv-ink-50)", borderRadius: "var(--inv-r-sm)", border: "1px solid var(--inv-border)", marginTop: 12 }}>
+              <label className="inv-checkbox-label"><input type="checkbox" name="relatedParty" checked={formData.relatedParty} onChange={handleChange} />Related Party</label>
+              <label className="inv-checkbox-label" style={{ marginLeft: 24 }}><input type="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} />Active</label>
+            </div>
+          </div>
+
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Notes</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-form-col-span-2">
+                <F label="Notes"><textarea className="inv-textarea" rows={3} name="notes" value={formData.notes} onChange={handleChange} /></F>
+              </div>
+            </div>
+          </div>
+
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+
+        <div className="inv-modal-footer">
+          <button className="inv-btn-cancel" type="button" onClick={closeForm} disabled={isSubmitting}>Cancel</button>
+          <button className="inv-btn-submit" type="button" onClick={() => void handleSubmit()} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">✓</span>
+            {isSubmitting ? "Saving..." : editingInstrument ? "Update Instrument" : "Save Instrument"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

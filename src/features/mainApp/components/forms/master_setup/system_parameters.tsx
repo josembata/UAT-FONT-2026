@@ -1,11 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
-import { CreateButton } from "../CreateButton";
-import { RefreshButton } from "../CreateButton";
 import useSystemParameters from "../../../hooks/master_setup/useSystemParameters";
 import type { SystemParameter, CreateParameterDTO } from "../../../hooks/master_setup/useSystemParameters";
-import { DataTable, TableContainer, SearchInput, Pagination, type Column } from "../DataTable";
+import { DataTable, Pagination, type Column } from "../DataTable";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -117,44 +114,50 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="p-0">
-      <TableContainer
-        title="System Parameters"
-        stats={
-          <div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white">
-            <ImStatsBars className="h-4 w-4" />
-            <span className="text-sm font-semibold">{filteredData.length} of {params.parameters.length} Parameters</span>
+    <div className="inv-table-wrap">
+      <div className="inv-toolbar">
+        <div className="inv-toolbar-left">
+          <div className="inv-toolbar-title">System Parameters</div>
+          <div className="inv-toolbar-sub">Master Setup</div>
+        </div>
+        <div className="inv-toolbar-right">
+          <div className="inv-stats-pill">
+            <ImStatsBars style={{ width: 13, height: 13 }} />
+            <span>{filteredData.length} / {params.parameters.length}</span>
           </div>
-        }
-        actions={
-          <>
-            <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search parameters..." />
-            <RefreshButton onClick={params.onRefresh} />
-            <CreateButton onClick={params.onOpenCreate}>New Parameter</CreateButton>
-          </>
-        }
-      >
-        <DataTable
-          data={paginatedData}
-          columns={columns}
-          rowKey="id"
-          loading={params.loading}
-          onEdit={params.onEdit}
-          onDelete={(row) => params.onDelete(row.id)}
-          emptyMessage="No parameters found"
-        />
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          pageSize={pageSize}
-          totalItems={filteredData.length}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
-        />
-      </TableContainer>
+          <div className="inv-search-wrap">
+            <input className="inv-search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search parameters..." />
+          </div>
+          <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
+            <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
+          </button>
+          <button type="button" className="inv-btn-create" onClick={params.onOpenCreate}>
+            <span className="inv-btn-create-icon">+</span>
+            New Parameter
+          </button>
+        </div>
+      </div>
+      <DataTable
+        data={paginatedData}
+        columns={columns}
+        rowKey="id"
+        serialNumberStart={(currentPage - 1) * pageSize + 1}
+        loading={params.loading}
+        onEdit={params.onEdit}
+        onDelete={(row) => params.onDelete(row.id)}
+        emptyMessage="No parameters found"
+      />
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        totalItems={filteredData.length}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setCurrentPage(1);
+        }}
+      />
     </div>
   );
 }
@@ -252,86 +255,54 @@ function Form({ params, onSave, editingParam, setEditingParam }: FormExtendedPro
     setErrors({});
   };
 
+  if (!params.form) return null;
   return (
-    <section style={params.form ? { ...showTransitionAnime, display:"flex", justifyContent:"center", alignItems:"center", width:"100vw", height:"100vh", backgroundColor:"rgba(0,0,0,0.5)", zIndex:1 } : { ...hideTransitionAnime, height:"0px", overflow:"hidden", zIndex:-2 }}>
-      <form className="form" onSubmit={(e)=>e.preventDefault()}>
-        <h3 style={{ marginBottom: '20px', textAlign: 'center', color: '#333' }}>
-          System Parameter
-        </h3>
-
-        <div className="formRow">
-          <label className="label">Parameter Code *</label>
-          <input 
-            className="input dbColor" 
-            name="parameterCode" 
-            value={formData.parameterCode} 
-            onChange={handleChange}
-            placeholder="e.g., DEFAULT_CURRENCY"
-            maxLength={100}
-            style={{ textTransform: 'uppercase' }}
-          />
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { setEditingParam(null); params.setForm(false); } }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingParam ? "Edit System Parameter" : "New System Parameter"}</div>
+              <div className="inv-modal-subtitle">Configure a named parameter and the value the platform should consume.</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" onClick={() => { setEditingParam(null); params.setForm(false); }}>×</button>
         </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.parameterCode && <span className="error">{errors.parameterCode}</span>}
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Parameter Setup</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Parameter Code</label>
+                <input className={`inv-input${errors.parameterCode ? " inv-input-error" : ""}`} name="parameterCode" value={formData.parameterCode} onChange={handleChange} placeholder="e.g., DEFAULT_CURRENCY" maxLength={100} style={{ textTransform: "uppercase" }} disabled={isSubmitting} />
+                {errors.parameterCode && <span className="inv-error-msg">{errors.parameterCode}</span>}
+              </div>
+              <div className="inv-field">
+                <label className="inv-label inv-label-req">Parameter Name</label>
+                <input className={`inv-input${errors.parameterName ? " inv-input-error" : ""}`} name="parameterName" value={formData.parameterName} onChange={handleChange} placeholder="e.g., Default Currency" maxLength={150} disabled={isSubmitting} />
+                {errors.parameterName && <span className="inv-error-msg">{errors.parameterName}</span>}
+              </div>
+              <div className="inv-field inv-form-col-span-2">
+                <label className="inv-label inv-label-req">Parameter Value</label>
+                <textarea className={`inv-textarea${errors.parameterValue ? " inv-input-error" : ""}`} rows={3} name="parameterValue" value={formData.parameterValue} onChange={handleChange} placeholder="Enter the parameter value..." disabled={isSubmitting} />
+                {errors.parameterValue && <span className="inv-error-msg">{errors.parameterValue}</span>}
+              </div>
+              <div className="inv-field inv-form-col-span-2">
+                <label className="inv-label">Description</label>
+                <textarea className="inv-textarea" rows={3} name="description" value={formData.description} onChange={handleChange} placeholder="Describe what this parameter controls..." disabled={isSubmitting} />
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
         </div>
-
-        <div className="formRow">
-          <label className="label">Parameter Name *</label>
-          <input 
-            className="input dbColor" 
-            name="parameterName" 
-            value={formData.parameterName} 
-            onChange={handleChange}
-            placeholder="e.g., Default Currency"
-            maxLength={150}
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.parameterName && <span className="error">{errors.parameterName}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Parameter Value *</label>
-          <textarea 
-            className="input dbColor" 
-            rows={3} 
-            name="parameterValue" 
-            value={formData.parameterValue} 
-            onChange={handleChange}
-            placeholder="Enter the parameter value..."
-          />
-        </div>
-        <div style={{ width: "100%", display: 'flex' }}>
-          {errors.parameterValue && <span className="error">{errors.parameterValue}</span>}
-        </div>
-
-        <div className="formRow">
-          <label className="label">Description</label>
-          <textarea 
-            className="input dbColor" 
-            rows={3} 
-            name="description" 
-            value={formData.description} 
-            onChange={handleChange}
-            placeholder="Describe what this parameter controls..."
-          />
-        </div>
-
-        <div className="formRowSubmit">
-          {errors.submit && <div style={{ width: "100%", marginBottom: "10px" }}><span className="error">{errors.submit}</span></div>}
-          <button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => { setEditingParam(null); params.setForm(false); }} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
             {isSubmitting ? "Saving..." : (editingParam ? "Update Parameter" : "Save Parameter")}
           </button>
-          <button type="button" className="submit lColor1 cancel-button" onClick={() => { setEditingParam(null); params.setForm(false); }} disabled={isSubmitting}>
-            Cancel
-          </button>
         </div>
-      </form>
-
-      <div onClick={() => { setEditingParam(null); params.setForm(false); }}><Overlay /></div>
-    </section>
+      </div>
+    </div>
   );
 }
-
-const showTransitionAnime: React.CSSProperties = { position:"fixed", top:"0px", left:"0px", opacity:1, transition:"all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position:"fixed", top:"500px", left:"50px", opacity:0, transition:"all 0.3s ease-out" };
