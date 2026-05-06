@@ -4,6 +4,8 @@ import { FaCalendarCheck, FaCalendarTimes } from "react-icons/fa";
 import useBusinessCalendar from "../../../hooks/master_setup/useBusinessCalendar";
 import type { BusinessCalendarEntry, CreateBusinessCalendarDTO } from "../../../hooks/master_setup/useBusinessCalendar";
 import { Badge, DataTable, type Column } from "../DataTable";
+import { CreateButton } from "../shared/CreateButton";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: {
@@ -37,13 +39,19 @@ export default function BusinessCalendarForm() {
     deleteEntry 
   } = useBusinessCalendar();
 
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [filterType, setFilterType] = useState<string>("all");
   const [editingEntry, setEditingEntry] = useState<BusinessCalendarEntry | null>(null);
 
   useEffect(() => {
     fetchCalendar();
   }, []);
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = calendar.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingEntry(matched);
+  }, [formRoute.editId, calendar]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Are you sure you want to delete this calendar entry?")) {
@@ -61,12 +69,17 @@ export default function BusinessCalendarForm() {
 
   const handleOpenCreate = () => {
     setEditingEntry(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleEdit = (entry: BusinessCalendarEntry) => {
     setEditingEntry(entry);
-    setForm(true);
+    formRoute.openEdit(entry.id);
+  };
+
+  const handleCloseForm = () => {
+    setEditingEntry(null);
+    formRoute.close();
   };
 
   if (loading && calendar.length === 0) {
@@ -85,8 +98,8 @@ export default function BusinessCalendarForm() {
         params={{ 
           calendar, 
           loading, 
-          form, 
-          setForm, 
+          form: formRoute.isOpen, 
+          setForm: formRoute.setOpen, 
           filterType, 
           setFilterType,
           onDelete: handleDelete,
@@ -96,7 +109,7 @@ export default function BusinessCalendarForm() {
         }} 
       />
       <Form 
-        params={{ form, setForm }} 
+        params={{ form: formRoute.isOpen, setForm: handleCloseForm }} 
         onSave={async (data) => {
           if (editingEntry?.id) {
             return updateEntry(editingEntry.id, data);
@@ -181,7 +194,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Business Calendar</div>
@@ -209,10 +222,7 @@ function Data({ params }: DataProps) {
           >
             <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
           </button>
-          <button onClick={params.onOpenCreate} className="inv-btn-create" type="button">
-            <span className="inv-btn-create-icon">+</span>
-            Add Entry
-          </button>
+          <CreateButton onClick={params.onOpenCreate}>Add Entry</CreateButton>
         </div>
       </div>
 

@@ -6,6 +6,8 @@ import { ImStatsBars } from "react-icons/im";
 import useTransactionApprovals from "../../../hooks/transactions/useTransactionApprovals";
 import type { TransactionApproval, CreateTransactionApprovalDTO } from "../../../hooks/transactions/useTransactionApprovals";
 import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../shared/DataTable";
+import { CreateButton } from "../shared/CreateButton";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   PENDING:            { bg: "#fff3cd", color: "#856404" },
@@ -73,18 +75,18 @@ export default function TransactionApprovals() {
     approveTransactionApproval, rejectTransactionApproval,
     cancelTransactionApproval, deleteTransactionApproval,
   } = useTransactionApprovals();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingApproval, setEditingApproval] = useState<TransactionApproval | null>(null);
 
   useEffect(() => { fetchTransactionApprovals(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedApproval = transactionApprovals.find((item) => String(item.id) === formRoute.editId);
+    if (matchedApproval) setEditingApproval(matchedApproval);
+  }, [formRoute.editId, transactionApprovals]);
 
-  const handleOpenCreate = () => {
-    setEditingApproval(null);
-    setForm(true);
-  };
-
-  const handleEdit = (item: TransactionApproval) => { setEditingApproval(item); setForm(true); };
-  const handleFormVisibility = (isOpen: boolean) => { setForm(isOpen); if (!isOpen) setEditingApproval(null); };
+  const handleEdit = (item: TransactionApproval) => { setEditingApproval(item); formRoute.openEdit(item.id); };
+  const handleFormVisibility = (isOpen: boolean) => { formRoute.setOpen(isOpen); if (!isOpen) setEditingApproval(null); };
 
   const handleApprove = async (id: number) => {
     try {
@@ -126,7 +128,7 @@ export default function TransactionApprovals() {
   return (
     <div style={{ position: "relative" }}>
       <Data params={{
-        rows: transactionApprovals, loading, error, form,
+        rows: transactionApprovals, loading, error, form: formRoute.isOpen,
         setForm: handleFormVisibility,
         onEdit: handleEdit,
         onApprove: handleApprove,
@@ -135,12 +137,11 @@ export default function TransactionApprovals() {
         onDelete: handleDelete,
       }} />
       <Form
-        params={{ form, setForm: handleFormVisibility }}
+        params={{ form: formRoute.isOpen, setForm: handleFormVisibility }}
         onCreate={createTransactionApproval}
         onUpdate={updateTransactionApproval}
         editingApproval={editingApproval}
       />
-      {!form && <Button onClick={handleOpenCreate} />}
     </div>
   );
 }
@@ -187,7 +188,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <TableContainer
         title="Transaction Approvals"
         subtitle="Maker-checker queue for pending transaction actions and approval levels."
@@ -202,6 +203,7 @@ function Data({ params }: DataProps) {
             <option value="CANCELLED">Cancelled</option>
           </select>
           <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search approvals..." />
+          <CreateButton onClick={() => params.setForm(true)}>New Approval</CreateButton>
         </div>}
       >
       <DataTable data={filtered} columns={columns} rowKey="id" loading={params.loading} emptyMessage="No results found" />
@@ -354,8 +356,4 @@ function Form({ params, onCreate, onUpdate, editingApproval }: ExtendedFormProps
       </div>
     </section>
   ) : null;
-}
-
-function Button({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="submit-btn">New Approval</button>;
 }

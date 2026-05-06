@@ -248,7 +248,7 @@ function Data({
   ];
 
   return (
-    <div className="inv-table-wrap" style={{ padding: 16 }}>
+    <div className="inv-table-wrap inv-mobile-workspace" style={{ padding: 16 }}>
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Audit Trail</div>
@@ -261,7 +261,7 @@ function Data({
       </div>
 
       {/* Filters */}
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 5px', flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="inv-mobile-filter-row" style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 5px', flexWrap: 'wrap', alignItems: 'center' }}>
         <select className="select dbColor" value={filterModule} onChange={(e) => setFilterModule(e.target.value)}
           style={{ padding: '6px 15px', fontSize: '13px', width: 'auto' }}>
           <option value="">All Modules</option>
@@ -293,7 +293,7 @@ function Data({
       </div>
 
       {/* Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '15px', marginBottom: '20px', padding: '0 5px' }}>
+      <div className="inv-mobile-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '15px', marginBottom: '20px', padding: '0 5px' }}>
         <div style={{ backgroundColor: '#dbeafe', padding: '12px', borderRadius: '8px', textAlign: 'center' }}>
           <div style={{ fontSize: '12px', color: '#1e40af', marginBottom: '4px' }}>Creates</div>
           <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e40af' }}>{createCount}</div>
@@ -313,11 +313,11 @@ function Data({
       </div>
 
       {/* Maker-Checker Compliance Check */}
-      <div style={{
+      <div className="inv-mobile-banner" style={{
         marginBottom: '20px', padding: '15px', borderRadius: '8px',
         backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="inv-mobile-card-head" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <FaCheckCircle style={{ color: '#10b981', fontSize: '18px' }} />
           <span style={{ fontWeight: 600, color: '#166534' }}>Maker-Checker Compliance</span>
         </div>
@@ -334,7 +334,7 @@ function Data({
 
       <DataTable data={events} columns={columns} rowKey="id" loading={loading} emptyMessage="No audit logs found" />
 
-      <div style={{ marginTop: '20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+      <div className="inv-mobile-detail-grid" style={{ marginTop: '20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
         <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px', backgroundColor: '#ffffff' }}>
           <h3 style={{ margin: '0 0 12px', color: '#0f172a' }}>Event Details</h3>
           {!selectedEvent && <div style={{ color: '#64748b', fontSize: '13px' }}>Select an audit row to inspect metadata and value changes.</div>}

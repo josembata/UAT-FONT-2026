@@ -215,13 +215,13 @@ function TrialBalanceTable({ rows, loading, error, validationError, fromDate, to
         </div>
       </div>
 
-      <div style={{ backgroundColor: "#f8fafc", padding: "20px", borderRadius: "12px", margin: "16px", border: "1px solid #e2e8f0" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", marginBottom: "12px" }}>
+      <div className="inv-mobile-filter-panel" style={{ backgroundColor: "#f8fafc", padding: "20px", borderRadius: "12px", margin: "16px", border: "1px solid #e2e8f0" }}>
+        <div className="inv-mobile-detail-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", marginBottom: "12px" }}>
           <div><label style={{ fontSize: "13px", fontWeight: 500, color: "#64748b", marginBottom: "6px", display: "block" }}>From Date</label><input type="date" className="input dbColor" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={{ width: "100%" }} /></div>
           <div><label style={{ fontSize: "13px", fontWeight: 500, color: "#64748b", marginBottom: "6px", display: "block" }}>To Date</label><input type="date" className="input dbColor" value={toDate} onChange={(e) => setToDate(e.target.value)} style={{ width: "100%" }} /></div>
           <div><label style={{ fontSize: "13px", fontWeight: 500, color: "#64748b", marginBottom: "6px", display: "block" }}>Fund</label><select className="select dbColor" value={fundId} onChange={(e) => setFundId(e.target.value)} style={{ width: "100%" }}><option value="">All Funds</option>{funds.map((f) => <option key={f.id} value={f.id}>{f.fundName || f.fundCode || `Fund ${f.id}`}</option>)}</select></div>
         </div>
-        <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end", flexWrap: "wrap" }}>
+        <div className="inv-mobile-report-actions" style={{ display: "flex", gap: "12px", justifyContent: "flex-end", flexWrap: "wrap" }}>
           <button className="inv-action-btn inv-action-btn-secondary" type="button" onClick={handleCsvExport} disabled={loading || exportRows.length === 0}><FaFileCsv /><span>CSV</span></button>
           <button className="inv-action-btn inv-action-btn-secondary" type="button" onClick={handlePdfExport} disabled={loading || exportRows.length === 0}><FaFilePdf /><span>PDF</span></button>
           <button className="inv-action-btn inv-action-btn-neutral" type="button" onClick={handlePrint} disabled={loading || exportRows.length === 0}><FaPrint /><span>Print</span></button>
@@ -230,7 +230,7 @@ function TrialBalanceTable({ rows, loading, error, validationError, fromDate, to
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 16px" }}>
+      <div className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 16px" }}>
         <SummaryCard label={fundId ? `Total Debit (${selectedCurrencyCode})` : "Total Debit"} value={totalDebitDisplay} color="#2563eb" />
         <SummaryCard label={fundId ? `Total Credit (${selectedCurrencyCode})` : "Total Credit"} value={totalCreditDisplay} color="#7c3aed" />
         <SummaryCard label={fundId ? `Net Balance (${selectedCurrencyCode})` : "Net Balance"} value={netBalanceDisplay} color={Math.abs(totals.debit - totals.credit) < 0.01 ? "#16a34a" : "#dc2626"} />
@@ -240,7 +240,7 @@ function TrialBalanceTable({ rows, loading, error, validationError, fromDate, to
       {error && <div style={{ color: "#ef4444", margin: "0 16px 10px" }}>{error}</div>}
 
       <DataTable data={filtered} columns={columns} rowKey="accountCode" loading={loading} emptyMessage="No results found" />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, padding: "14px 16px 18px" }}>
+      <div className="inv-mobile-compact-grid inv-mobile-triple-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, padding: "14px 16px 18px" }}>
         <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Total Debit</span><strong>{totalDebitDisplay}</strong></div>
         <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Total Credit</span><strong>{totalCreditDisplay}</strong></div>
         <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Net Balance</span><strong>{netBalanceDisplay}</strong></div>

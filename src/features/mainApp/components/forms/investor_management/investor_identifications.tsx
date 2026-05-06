@@ -7,6 +7,8 @@ import type { InvestorIdentification, CreateInvestorIdentificationDTO } from "..
 import useInvestors from "../../../hooks/investor_management/useInvestors";
 import useIdentificationTypes from "../../../hooks/investor_config/useIdentificationTypes";
 import useCountries from "../../../hooks/master_setup/useCountries";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: InvestorIdentification[]; loading: boolean; error: string | null; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: InvestorIdentification) => void; onDelete: (id: number) => Promise<void> } }
@@ -16,7 +18,8 @@ export default function InvestorIdentificationsForm() {
   const { investors, fetchInvestors } = useInvestors();
   const { identificationTypes, fetchIdentificationTypes } = useIdentificationTypes();
   const { countries, fetchCountries } = useCountries();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingIdentification, setEditingIdentification] = useState<InvestorIdentification | null>(null);
 
   useEffect(() => {
@@ -26,6 +29,12 @@ export default function InvestorIdentificationsForm() {
     fetchCountries();
   }, []);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedIdentification = investorIdentifications.find((item) => String(item.id) === formRoute.editId);
+    if (matchedIdentification) setEditingIdentification(matchedIdentification);
+  }, [formRoute.editId, investorIdentifications]);
+
   const handleDelete = async (id: number) => {
     if (window.confirm("Delete this identification?")) {
       await deleteInvestorIdentification(id);
@@ -34,14 +43,12 @@ export default function InvestorIdentificationsForm() {
 
   const handleEdit = (item: InvestorIdentification) => {
     setEditingIdentification(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleFormVisibility = (isOpen: boolean) => {
-    setForm(isOpen);
-    if (!isOpen) {
-      setEditingIdentification(null);
-    }
+    formRoute.setOpen(isOpen);
+    setEditingIdentification(null);
   };
 
   return <div style={{ position: "relative" }}><Data params={{ rows: investorIdentifications, loading, error, form, setForm: handleFormVisibility, onEdit: handleEdit, onDelete: handleDelete }} /><Form params={{ form, setForm: handleFormVisibility }} editingIdentification={editingIdentification} onCreate={createInvestorIdentification} onUpdate={updateInvestorIdentification} investors={investors} identificationTypes={identificationTypes} countries={countries} /></div>;
@@ -115,14 +122,6 @@ function Form({ params, editingIdentification, onCreate, onUpdate, investors, id
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

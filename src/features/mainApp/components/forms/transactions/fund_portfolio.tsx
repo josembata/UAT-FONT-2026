@@ -10,6 +10,8 @@ import useFundPortfolioPositions, {
   type SaveFundPortfolioPositionDTO,
 } from "../../../hooks/transactions/useFundPortfolioPositions";
 import { DataTable, Badge, type Column } from "../DataTable";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -42,7 +44,7 @@ export default function FundPortfolio() {
   const { funds, fetchFunds } = useFunds();
   const { instruments, fetchInstruments } = useInvestmentInstruments();
   const { positions, loading, error, fetchPositions, getPosition, savePosition, deletePosition } = useFundPortfolioPositions();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [filterFundId, setFilterFundId] = useState("all");
   const [filterDate, setFilterDate] = useState("");
   const [editingPosition, setEditingPosition] = useState<FundPortfolioPosition | null>(null);
@@ -59,6 +61,12 @@ export default function FundPortfolio() {
     void Promise.allSettled([fetchFunds(), fetchInstruments(), refreshPositions("all", "")]);
   }, []);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedPosition = positions.find((item) => String(item.id) === formRoute.editId);
+    if (matchedPosition) setEditingPosition(matchedPosition);
+  }, [formRoute.editId, positions]);
+
   const handleDelete = async (id: number) => {
     if (!window.confirm("Delete this portfolio position?")) return;
     await deletePosition(id);
@@ -74,12 +82,12 @@ export default function FundPortfolio() {
 
   const handleEdit = (position: FundPortfolioPosition) => {
     setEditingPosition(position);
-    setForm(true);
+    formRoute.openEdit(position.id);
   };
 
   const handleOpenCreate = () => {
     setEditingPosition(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   return (
@@ -90,7 +98,7 @@ export default function FundPortfolio() {
           funds,
           loading,
           error,
-          form,
+          form: formRoute.isOpen,
           setForm: handleOpenCreate,
           filterFundId,
           setFilterFundId,
@@ -106,7 +114,7 @@ export default function FundPortfolio() {
         }}
       />
       <PortfolioForm
-        params={{ form, setForm }}
+        params={{ form: formRoute.isOpen, setForm: (isOpen) => { formRoute.setOpen(isOpen); if (!isOpen) setEditingPosition(null); } }}
         funds={funds}
         instruments={instruments}
         onSave={handleSave}
@@ -257,7 +265,7 @@ function PortfolioTable({
   ];
 
   return (
-    <div className="table-container">
+    <div className="table-container inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Fund Portfolio</div>
@@ -472,14 +480,6 @@ function PortfolioForm({
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) closeForm(); }}>

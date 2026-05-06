@@ -11,6 +11,8 @@ import useAccountStatuses from "../../../hooks/investor_config/useAccountStatuse
 import useInvestorBankAccounts from "../../../hooks/investor_management/useInvestorBankAccounts";
 import { formatApiError } from "../../../shared/utils/formatApiError";
 import { markApiErrorHandled } from "../../../../../config/api";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: InvestorAccount[]; loading: boolean; error: string | null; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: InvestorAccount) => void; onDelete: (id: number) => Promise<void> } }
@@ -21,7 +23,8 @@ export default function InvestorAccountsForm() {
   const { funds, fetchFunds } = useFunds();
   const { statuses: accountStatuses, fetchStatuses: fetchAccountStatuses } = useAccountStatuses();
   const { investorBankAccounts, fetchInvestorBankAccounts } = useInvestorBankAccounts();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingAccount, setEditingAccount] = useState<InvestorAccount | null>(null);
 
   useEffect(() => {
@@ -32,6 +35,12 @@ export default function InvestorAccountsForm() {
     fetchInvestorBankAccounts();
   }, []);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedAccount = investorAccounts.find((item) => String(item.id) === formRoute.editId);
+    if (matchedAccount) setEditingAccount(matchedAccount);
+  }, [formRoute.editId, investorAccounts]);
+
   const handleDelete = async (id: number) => {
     if (window.confirm("Delete this investor account?")) {
       await deleteInvestorAccount(id);
@@ -40,14 +49,12 @@ export default function InvestorAccountsForm() {
 
   const handleEdit = (item: InvestorAccount) => {
     setEditingAccount(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleFormVisibility = (isOpen: boolean) => {
-    setForm(isOpen);
-    if (!isOpen) {
-      setEditingAccount(null);
-    }
+    formRoute.setOpen(isOpen);
+    setEditingAccount(null);
   };
 
   return (
@@ -215,14 +222,6 @@ function Form({ params, editingAccount, onCreate, onUpdate, options }: ExtendedF
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

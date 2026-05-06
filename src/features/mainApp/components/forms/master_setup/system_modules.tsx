@@ -4,6 +4,8 @@ import useSystemModules from "../../../hooks/master_setup/useSystemModules";
 import type { SystemModule, CreateModuleDTO } from "../../../hooks/master_setup/useSystemModules";
 import type { PaginationState } from "../../../shared/utils/pagination";
 import { DataTable, Pagination, type Column } from "../DataTable";
+import { CreateButton } from "../shared/CreateButton";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: {
@@ -41,7 +43,7 @@ export default function SystemModulesForm() {
     deleteModule 
   } = useSystemModules();
 
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [editingModule, setEditingModule] = useState<SystemModule | null>(null);
   const [query, setQuery] = useState("");
 
@@ -52,6 +54,12 @@ export default function SystemModulesForm() {
   useEffect(() => {
     void fetchModules({ paged: true, page: 0, size: pagination.size, q: query });
   }, [query]);
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = modules.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingModule(matched);
+  }, [formRoute.editId, modules]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Are you sure you want to delete this module?")) {
@@ -69,12 +77,17 @@ export default function SystemModulesForm() {
 
   const handleOpenCreate = () => {
     setEditingModule(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleEdit = (module: SystemModule) => {
     setEditingModule(module);
-    setForm(true);
+    formRoute.openEdit(module.id);
+  };
+
+  const handleCloseForm = () => {
+    setEditingModule(null);
+    formRoute.close();
   };
 
   return (
@@ -84,8 +97,8 @@ export default function SystemModulesForm() {
           modules, 
           pagination,
           loading, 
-          form, 
-          setForm,
+          form: formRoute.isOpen, 
+          setForm: formRoute.setOpen,
           query,
           setQuery,
           onDelete: handleDelete,
@@ -97,7 +110,7 @@ export default function SystemModulesForm() {
         }} 
       />
       <Form 
-        params={{ form, setForm }} 
+        params={{ form: formRoute.isOpen, setForm: handleCloseForm }} 
         onSave={async (data) => {
           if (editingModule?.id) {
             return updateModule(editingModule.id, data);
@@ -139,7 +152,7 @@ function Data({ params }: DataProps) {
   const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">System Modules</div>
@@ -156,10 +169,7 @@ function Data({ params }: DataProps) {
           <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
             <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
           </button>
-          <button type="button" className="inv-btn-create" onClick={params.onOpenCreate}>
-            <span className="inv-btn-create-icon">+</span>
-            Create Module
-          </button>
+          <CreateButton onClick={params.onOpenCreate}>Create Module</CreateButton>
         </div>
       </div>
       <DataTable

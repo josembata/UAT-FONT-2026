@@ -175,7 +175,7 @@ export default function BankStatementImport() {
           <div className="inv-toolbar-sub">Transactions Intake</div>
         </div>
 
-        <div className="inv-toolbar-right" style={{ gap: "10px", flexWrap: "wrap" }}>
+        <div className="inv-toolbar-right inv-mobile-toolbar-actions" style={{ gap: "10px", flexWrap: "wrap" }}>
           <div className="inv-stats-pill">
             <ImStatsBars style={{ width: 13, height: 13 }} />
             <span>{filteredRows.length} of {rows.length} parsed rows</span>
@@ -185,14 +185,14 @@ export default function BankStatementImport() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginBottom: "18px" }}>
+      <div className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginBottom: "18px" }}>
         <div style={summaryCardStyle}><div style={summaryLabelStyle}>Selected File</div><div style={summaryValueStyle}>{selectedFileName || "No file selected"}</div><div style={summarySubtleStyle}>Upload XLSX, XLS, or CSV bank statement data.</div></div>
         <div style={summaryCardStyle}><div style={summaryLabelStyle}>Valid Rows</div><div style={summaryValueStyle}>{validRows.length}</div><div style={summarySubtleStyle}>Rows ready to create subscriptions and auto-link bank transactions.</div></div>
         <div style={summaryCardStyle}><div style={summaryLabelStyle}>Invalid Rows</div><div style={summaryValueStyle}>{rows.length - validRows.length}</div><div style={summarySubtleStyle}>Resolve data mismatches before import.</div></div>
         <div style={summaryCardStyle}><div style={summaryLabelStyle}>Import Amount</div><div style={summaryValueStyle}>{formatCurrency(totalAmount)}</div><div style={summarySubtleStyle}>Aggregate cash inflow that will feed subscription and reconciliation records.</div></div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginBottom: "18px" }}>
+      <div className="inv-mobile-detail-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginBottom: "18px" }}>
         <div>
           <label className="label">Statement File</label>
           <input type="file" className="input dbColor" accept=".xlsx,.xls,.csv" onChange={handleFileChange} />
@@ -211,7 +211,7 @@ export default function BankStatementImport() {
             {options.paymentMethods.map((method) => <option key={method.id} value={method.id}>{method.methodName || method.methodCode || `Method ${method.id}`}</option>)}
           </select>
         </div>
-        <div style={{ display: "flex", alignItems: "end" }}>
+        <div className="inv-mobile-filter-note-wrap" style={{ display: "flex", alignItems: "end" }}>
           <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#334155" }}>
             <input type="checkbox" checked={showOnlyValid} onChange={(event) => setShowOnlyValid(event.target.checked)} />
             Show only valid rows

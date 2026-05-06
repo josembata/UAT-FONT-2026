@@ -4,6 +4,8 @@ import useCountries from "../../../hooks/master_setup/useCountries";
 import type { Country, CreateCountryDTO } from "../../../hooks/master_setup/useCountries";
 import type { PaginationState } from "../../../shared/utils/pagination";
 import { DataTable, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton } from "../shared/CreateButton";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: {
@@ -43,7 +45,7 @@ export default function CountriesForm() {
     deleteCountry 
   } = useCountries();
 
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "inactive">("all");
   const [query, setQuery] = useState("");
   const [editingCountry, setEditingCountry] = useState<Country | null>(null);
@@ -55,6 +57,12 @@ export default function CountriesForm() {
   useEffect(() => {
     void fetchCountries({ paged: true, page: 0, size: pagination.size, q: query, status: filterStatus });
   }, [query, filterStatus]);
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = countries.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingCountry(matched);
+  }, [formRoute.editId, countries]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Are you sure you want to delete this country?")) {
@@ -72,12 +80,17 @@ export default function CountriesForm() {
 
   const handleOpenCreate = () => {
     setEditingCountry(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleEdit = (country: Country) => {
     setEditingCountry(country);
-    setForm(true);
+    formRoute.openEdit(country.id);
+  };
+
+  const handleCloseForm = () => {
+    setEditingCountry(null);
+    formRoute.close();
   };
 
   return (
@@ -87,8 +100,8 @@ export default function CountriesForm() {
           countries, 
           pagination,
           loading, 
-          form, 
-          setForm, 
+          form: formRoute.isOpen, 
+          setForm: formRoute.setOpen, 
           filterStatus, 
           setFilterStatus,
           query,
@@ -102,7 +115,7 @@ export default function CountriesForm() {
         }} 
       />
       <Form 
-        params={{ form, setForm }} 
+        params={{ form: formRoute.isOpen, setForm: handleCloseForm }} 
         onSave={async (data) => {
           if (editingCountry?.id) {
             return updateCountry(editingCountry.id, data);
@@ -127,7 +140,7 @@ function Data({ params }: DataProps) {
 
   const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Countries</div>
@@ -144,10 +157,7 @@ function Data({ params }: DataProps) {
           <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
             <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
           </button>
-          <button type="button" className="inv-btn-create" onClick={params.onOpenCreate}>
-            <span className="inv-btn-create-icon">+</span>
-            Create Country
-          </button>
+          <CreateButton onClick={params.onOpenCreate}>Create Country</CreateButton>
         </div>
       </div>
       <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 18px", flexWrap: "wrap" }}>

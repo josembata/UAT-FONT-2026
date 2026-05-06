@@ -5,6 +5,8 @@ import type { PaymentMethod, CreatePaymentMethodDTO } from "../../../hooks/trans
 import { api } from "../../../../../config/api";
 import { DataTable, TableContainer, SearchInput, Badge, StatsPill, type Column } from "../shared/DataTable";
 import { CreateButton } from "../shared/CreateButton";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps {
@@ -21,19 +23,24 @@ const emptyForm = { methodCode: "", methodName: "", description: "", isActive: t
 
 export default function PaymentMethodsForm() {
   const { paymentMethods, loading, fetchPaymentMethods, createPaymentMethod, updatePaymentMethod, deletePaymentMethod } = usePaymentMethods();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null);
 
   useEffect(() => { fetchPaymentMethods(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedMethod = paymentMethods.find((item) => String(item.id) === formRoute.editId);
+    if (matchedMethod) setEditingMethod(matchedMethod);
+  }, [formRoute.editId, paymentMethods]);
 
-  const handleEdit = (item: PaymentMethod) => { setEditingMethod(item); setForm(true); };
-  const handleFormVisibility = (isOpen: boolean) => { setForm(isOpen); if (!isOpen) setEditingMethod(null); };
+  const handleEdit = (item: PaymentMethod) => { setEditingMethod(item); formRoute.openEdit(item.id); };
+  const handleFormVisibility = (isOpen: boolean) => { formRoute.setOpen(isOpen); if (!isOpen) setEditingMethod(null); };
   const handleDelete = async (id: number) => { if (window.confirm("Delete this method?")) await deletePaymentMethod(id); };
 
   return (
     <div style={{ position: "relative" }}>
       <Data params={{ rows: paymentMethods, loading, setForm: handleFormVisibility, onEdit: handleEdit, onDelete: handleDelete }} />
-      <Form params={{ form, setForm: handleFormVisibility }} onCreate={createPaymentMethod} onUpdate={updatePaymentMethod} editingMethod={editingMethod} />
+      <Form params={{ form: formRoute.isOpen, setForm: handleFormVisibility }} onCreate={createPaymentMethod} onUpdate={updatePaymentMethod} editingMethod={editingMethod} />
     </div>
   );
 }
@@ -134,14 +141,6 @@ function Form({ params, onCreate, onUpdate, editingMethod }: FormExtendedProps) 
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

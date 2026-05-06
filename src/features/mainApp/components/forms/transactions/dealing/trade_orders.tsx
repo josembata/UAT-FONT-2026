@@ -6,7 +6,10 @@ import { ImStatsBars } from "react-icons/im";
 import { useSearchParams } from "react-router-dom";
 import "../../table.css";
 import "./trade_orders_settlement.css";
+import { CreateButton } from "../../shared/CreateButton";
 import { Badge, DataTable, SearchInput, type Column } from "../../shared/DataTable";
+import { FormField as F } from "../../shared/FormField";
+import { useRouteDrivenForm } from "../../shared/useRouteDrivenForm";
 import useFunds from "../../../../hooks/funds/useFunds";
 import useInvestmentInstruments from "../../../../hooks/transactions/useInvestmentInstruments";
 import useTradeOrders, {
@@ -68,6 +71,7 @@ const defaultExecutionForm = {
 
 export default function TradeOrdersForm() {
   const [searchParams] = useSearchParams();
+  const formRoute = useRouteDrivenForm();
   const { funds, fetchFunds } = useFunds();
   const { instruments, fetchInstruments } = useInvestmentInstruments();
   const {
@@ -99,7 +103,6 @@ export default function TradeOrdersForm() {
     reconcileTradeSettlement,
     reopenTradeSettlement,
   } = useTradeOrders();
-  const [formOpen, setFormOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [executionOpen, setExecutionOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<TradeOrder | null>(null);
@@ -127,6 +130,12 @@ export default function TradeOrdersForm() {
   }, [detailOpen, focusOrderReference, tradeOrders]);
 
   useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedOrder = tradeOrders.find((item) => String(item.id) === formRoute.editId);
+    if (matchedOrder) setEditingOrder(matchedOrder);
+  }, [formRoute.editId, tradeOrders]);
+
+  useEffect(() => {
     if (!focusSettlementId || !selectedOrder) {
       return;
     }
@@ -141,12 +150,12 @@ export default function TradeOrdersForm() {
 
   const handleOpenCreate = () => {
     setEditingOrder(null);
-    setFormOpen(true);
+    formRoute.openCreate();
   };
 
   const handleOpenEdit = (order: TradeOrder) => {
     setEditingOrder(order);
-    setFormOpen(true);
+    formRoute.openEdit(order.id);
   };
 
   const handleOpenDetail = async (order: TradeOrder) => {
@@ -184,7 +193,7 @@ export default function TradeOrdersForm() {
 
   const handleSaveOrder = async (payload: SaveTradeOrderDTO) => {
     const saved = await saveTradeOrder(payload);
-    setFormOpen(false);
+    formRoute.close();
     setEditingOrder(null);
     return saved;
   };
@@ -282,8 +291,8 @@ export default function TradeOrdersForm() {
         onCancel={(order) => void handleWorkflowAction(order, "cancel")}
       />
       <TradeOrderModal
-        open={formOpen}
-        onClose={() => { setFormOpen(false); setEditingOrder(null); }}
+        open={formRoute.isOpen}
+        onClose={() => { formRoute.close(); setEditingOrder(null); }}
         editingOrder={editingOrder}
         funds={funds}
         instruments={instruments.filter((instrument) => instrument.isActive)}
@@ -537,20 +546,20 @@ function TradeOrdersTable({
   ];
 
   return (
-    <div className="inv-table-wrap" style={{ padding: 16 }}>
+    <div className="inv-table-wrap inv-route-form-hidden inv-mobile-panel" style={{ padding: 16 }}>
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Trade Orders</div>
           <div className="inv-toolbar-sub">Transactions Dealing Desk</div>
         </div>
-        <div className="inv-toolbar-right" style={{ gap: "10px", flexWrap: "wrap" }}>
+        <div className="inv-toolbar-right inv-mobile-toolbar-actions" style={{ gap: "10px", flexWrap: "wrap" }}>
           <div className="inv-stats-pill"><ImStatsBars style={{ width: 13, height: 13 }} /><span>{filteredRows.length} of {rows.length} orders</span></div>
-          <button type="button" onClick={onCreate} className="submit-btn"><FaPlus style={{ marginRight: "8px" }} />New Order</button>
+          <CreateButton onClick={onCreate}>New Order</CreateButton>
           <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search trade orders..." />
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px", flexWrap: "wrap" }}>
+      <div className="inv-mobile-filter-row" style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 5px", flexWrap: "wrap" }}>
         <select className="select dbColor" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as "all" | TradeOrderStatus)} style={{ padding: "6px 15px", fontSize: "13px", width: "auto" }}>
           <option value="all">All Statuses</option>
           <option value="DRAFT">Draft</option>
@@ -629,14 +638,6 @@ function TradeOrderModal({ open, onClose, editingOrder, funds, instruments, onSa
   };
 
   if (!open) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -722,14 +723,6 @@ function DealTicketModal({ open, onClose, order, onSave }: { open: boolean; onCl
   };
 
   if (!open) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -951,7 +944,7 @@ function TradeOrderDetailModal({
             <>
               <div className="inv-form-section">
                 <div className="inv-form-section-title"><span className="inv-form-section-title-text">Order Snapshot</span><div className="inv-form-section-line" /></div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px" }}>
+                <div className="inv-mobile-detail-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px" }}>
                   <DetailCard label="Order Ref" value={order.orderReference} />
                   <DetailCard label="Fund" value={order.fund?.fundName || "-"} />
                   <DetailCard label="Instrument" value={`${order.instrument?.instrumentCode || "-"} | ${order.instrument?.instrumentName || "-"}`} />
@@ -999,7 +992,7 @@ function TradeOrderDetailModal({
                   </div>
                 )}
                 {portfolioImpacts.map((impact) => (
-                  <div key={impact.executionId} style={{ marginBottom: 16, border: "1px solid rgba(10,50,79,0.1)", borderRadius: 10, overflow: "hidden", background: "#fff" }}>
+                  <div key={impact.executionId} className="inv-mobile-impact-card" style={{ marginBottom: 16, border: "1px solid rgba(10,50,79,0.1)", borderRadius: 10, overflow: "hidden", background: "#fff" }}>
                     <div style={{ background: "#f8fafc", padding: "12px 14px", borderBottom: "1px solid rgba(10,50,79,0.08)" }}>
                       <div style={{ fontWeight: 700, color: "#0f172a" }}>{impact.dealTicketNumber}</div>
                       <div style={{ fontSize: 12, color: "#64748b" }}>Trade {formatDate(impact.tradeDate)} | Settlement {formatDate(impact.settlementDate)}</div>
@@ -1153,14 +1146,6 @@ export function SettlementWorkflowModal({
 
   if (!open) return null;
 
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
-
   const renderActionFields = () => {
     if (action === "update") {
       return (
@@ -1244,7 +1229,7 @@ export function SettlementWorkflowModal({
         <div className="inv-modal-body">
           <div className="inv-form-section">
             <div className="inv-form-section-title"><span className="inv-form-section-title-text">Settlement Snapshot</span><div className="inv-form-section-line" /></div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
+            <div className="inv-mobile-detail-grid inv-mobile-settlement-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
               <DetailCard label="Counterparty" value={settlement.counterpartyName || "Unassigned"} helper={settlement.counterpartyAccount || settlement.counterpartyContact || "Account/contact pending"} />
               <DetailCard label="Custodian" value={settlement.custodianName || "Unassigned"} helper={settlement.custodianAccount || "Account pending"} />
               <DetailCard label="Expected Date" value={formatDate(settlement.expectedSettlementDate)} helper={`Actual ${formatDate(settlement.actualSettlementDate)}`} />
@@ -1254,7 +1239,7 @@ export function SettlementWorkflowModal({
 
           <div className="inv-form-section">
             <div className="inv-form-section-title"><span className="inv-form-section-title-text">Workflow Progress</span><div className="inv-form-section-line" /></div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(90px, 1fr))", gap: "10px" }}>
+            <div className="inv-mobile-progress-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(90px, 1fr))", gap: "10px" }}>
               {stepOrder.map((step, index) => (
                 <div
                   key={step.key}

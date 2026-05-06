@@ -10,6 +10,8 @@ import useDocumentTypes, { type DocumentType } from "../../../hooks/investor_con
 import { useSearchParams } from "react-router-dom";
 import { formatApiError } from "../../../shared/utils/formatApiError";
 import { markApiErrorHandled } from "../../../../../config/api";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: InvestorDocument[]; loading: boolean; error: string | null; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: InvestorDocument) => void; onDownload: (item: InvestorDocument) => Promise<void>; onDelete: (id: number) => Promise<void> } }
@@ -18,7 +20,8 @@ export default function InvestorDocumentsForm() {
   const { investorDocuments, loading, error, fetchInvestorDocuments, createInvestorDocument, updateInvestorDocument, downloadInvestorDocument, deleteInvestorDocument } = useInvestorDocuments();
   const { investors, fetchInvestors } = useInvestors();
   const { documentTypes, fetchDocumentTypes } = useDocumentTypes();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingDocument, setEditingDocument] = useState<InvestorDocument | null>(null);
   const [prefillDocumentTypeId, setPrefillDocumentTypeId] = useState("");
   const [searchParams] = useSearchParams();
@@ -38,6 +41,12 @@ export default function InvestorDocumentsForm() {
     fetchDocumentTypes({ activeOnly: true, appliesTo: selectedInvestorType });
   }, [selectedInvestorType]);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedDocument = investorDocuments.find((item) => String(item.id) === formRoute.editId);
+    if (matchedDocument) setEditingDocument(matchedDocument);
+  }, [formRoute.editId, investorDocuments]);
+
   const handleDelete = async (id: number) => {
     if (window.confirm("Delete this document?")) await deleteInvestorDocument(id);
   };
@@ -45,13 +54,13 @@ export default function InvestorDocumentsForm() {
   const handleEdit = (item: InvestorDocument) => {
     setEditingDocument(item);
     setPrefillDocumentTypeId("");
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleQuickUploadForType = (documentTypeId: number) => {
     setEditingDocument(null);
     setPrefillDocumentTypeId(String(documentTypeId));
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleDownload = async (item: InvestorDocument) => {
@@ -59,11 +68,13 @@ export default function InvestorDocumentsForm() {
   };
 
   const handleFormVisibility = (isOpen: boolean) => {
-    setForm(isOpen);
+    formRoute.setOpen(isOpen);
     if (!isOpen) {
       setEditingDocument(null);
       setPrefillDocumentTypeId("");
+      return;
     }
+    setEditingDocument(null);
   };
 
   return <div style={{ position: "relative" }}><Data params={{ rows: investorDocuments, loading, error, form, setForm: handleFormVisibility, onEdit: handleEdit, onDownload: handleDownload, onDelete: handleDelete }} selectedInvestorId={selectedInvestorId} documentTypes={documentTypes} onQuickUploadForType={handleQuickUploadForType} /><Form params={{ form, setForm: handleFormVisibility }} editingDocument={editingDocument} onCreate={createInvestorDocument} onUpdate={updateInvestorDocument} investors={investors} documentTypes={documentTypes} selectedInvestorId={selectedInvestorId} prefillDocumentTypeId={prefillDocumentTypeId} /></div>;
@@ -146,14 +157,6 @@ function Form({ params, editingDocument, onCreate, onUpdate, investors, document
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

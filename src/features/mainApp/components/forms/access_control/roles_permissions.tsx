@@ -3,7 +3,9 @@ import { ImStatsBars } from "react-icons/im";
 import useRoles from "../../../hooks/access_control/useRoles";
 import usePermissions from "../../../hooks/access_control/usePermissions";
 import useRolePermissions, { type RolePermission, type SaveRolePermissionDTO } from "../../../hooks/access_control/useRolePermissions";
+import { CreateButton } from "../shared/CreateButton";
 import { DataTable, type Column } from "../DataTable";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -29,13 +31,18 @@ export default function RolePermissionsForm() {
   const { roles, fetchRoles } = useRoles();
   const { permissions, fetchPermissions } = usePermissions();
   const { rolePermissions, loading, error, fetchRolePermissions, saveRolePermission, deleteRolePermission } = useRolePermissions();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editing, setEditing] = useState<RolePermission | null>(null);
   const [filterRole, setFilterRole] = useState("all");
 
   useEffect(() => {
     void Promise.allSettled([fetchRoles(), fetchPermissions(), fetchRolePermissions()]);
   }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = rolePermissions.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditing(matched);
+  }, [formRoute.editId, rolePermissions]);
 
   const handleDelete = async (id: number) => {
     if (!window.confirm("Delete this role permission assignment?")) return;
@@ -44,17 +51,17 @@ export default function RolePermissionsForm() {
 
   const handleEdit = (row: RolePermission) => {
     setEditing(row);
-    setForm(true);
+    formRoute.openEdit(row.id);
   };
 
   const handleOpenCreate = () => {
     setEditing(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleClose = () => {
     setEditing(null);
-    setForm(false);
+    formRoute.close();
   };
 
   const handleSave = async (data: SaveRolePermissionDTO) => {
@@ -70,7 +77,7 @@ export default function RolePermissionsForm() {
           rows: rolePermissions,
           loading,
           error,
-          form,
+          form: formRoute.isOpen,
           setForm: handleOpenCreate,
           roles,
           filterRole,
@@ -81,7 +88,7 @@ export default function RolePermissionsForm() {
         }}
       />
       <Form
-        params={{ form, setForm: handleClose }}
+        params={{ form: formRoute.isOpen, setForm: handleClose }}
         roles={roles}
         permissions={permissions}
         editing={editing}
@@ -158,7 +165,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Role Permissions</div>
@@ -175,7 +182,7 @@ function Data({ params }: DataProps) {
           <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
             <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
           </button>
-          <button type="button" onClick={params.setForm} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>Assign Permission</button>
+          <CreateButton onClick={params.setForm}>Assign Permission</CreateButton>
         </div>
       </div>
 
@@ -346,7 +353,7 @@ function Form({ params, roles, permissions, editing, onSave }: FormExtraProps) {
               </div>
               <div className="inv-checkbox-group inv-form-col-span-2">
                 <div className="inv-label inv-label-req" style={{ marginBottom: "10px" }}>Permission Flags</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(160px, 1fr))", gap: "12px" }}>
+                <div className="inv-mobile-checkbox-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(160px, 1fr))", gap: "12px" }}>
                   <label className="inv-checkbox-label"><input type="checkbox" name="canCreate" checked={formData.canCreate} onChange={handleChange} />Create</label>
                   <label className="inv-checkbox-label"><input type="checkbox" name="canView" checked={formData.canView} onChange={handleChange} />View</label>
                   <label className="inv-checkbox-label"><input type="checkbox" name="canEdit" checked={formData.canEdit} onChange={handleChange} />Edit</label>

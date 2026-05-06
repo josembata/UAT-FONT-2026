@@ -9,6 +9,7 @@ import type { Subscription, CreateSubscriptionDTO } from "../../../hooks/transac
 import useTransactionOptions from "../../../hooks/transactions/useTransactionOptions";
 import type { PaginationState } from "../../../shared/utils/pagination";
 import { Badge, DataTable, Pagination, type Column } from "../DataTable";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: Subscription[]; pagination: PaginationState; loading: boolean; error: string | null; query: string; setQuery: (value: string) => void; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: Subscription) => void; onApprove: (id: number) => Promise<void>; onUnapprove: (id: number) => Promise<void>; onPost: (id: number) => Promise<void>; onCancel: (id: number) => Promise<void>; onReverse: (id: number, reason?: string) => Promise<void>; onReverseApprove: (id: number) => Promise<void>; onDelete: (id: number) => Promise<void>; onDownloadReceipt: (id: number) => Promise<void>; onDownloadBankStatement: (id: number, fileName?: string) => Promise<void>; onPageChange: (page: number) => void; onPageSizeChange: (size: number) => void } }
@@ -32,7 +33,8 @@ export default function SubscriptionsForm() {
   const { subscriptions, loading, error, pagination, fetchSubscriptions, createSubscription, updateSubscription, approveSubscription, unapproveSubscription, postSubscription, cancelSubscription, reverseSubscription, approveSubscriptionReverse, downloadSubscriptionReceiptPdf, downloadSubscriptionBankStatement, deleteSubscription } = useSubscriptions();
   const { fetchOptions } = useTransactionOptions();
   const [options, setOptions] = useState<{ funds: any[]; shareClasses: any[]; investorAccounts: any[]; paymentMethods: any[] }>({ funds: [], shareClasses: [], investorAccounts: [], paymentMethods: [] });
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingSubscription, setEditingSubscription] = useState<Subscription | null>(null);
   const [query, setQuery] = useState("");
 
@@ -44,6 +46,12 @@ export default function SubscriptionsForm() {
     void fetchSubscriptions({ paged: true, page: 0, size: pagination.size, q: query });
   }, [query]);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedSubscription = subscriptions.find((item) => String(item.id) === formRoute.editId);
+    if (matchedSubscription) setEditingSubscription(matchedSubscription);
+  }, [formRoute.editId, subscriptions]);
+
   const handleDelete = async (id: number) => {
     if (window.confirm("Delete this subscription?")) {
       await deleteSubscription(id);
@@ -52,14 +60,12 @@ export default function SubscriptionsForm() {
 
   const handleEdit = (item: Subscription) => {
     setEditingSubscription(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleFormVisibility = (isOpen: boolean) => {
-    setForm(isOpen);
-    if (!isOpen) {
-      setEditingSubscription(null);
-    }
+    formRoute.setOpen(isOpen);
+    setEditingSubscription(null);
   };
 
   return (
@@ -137,7 +143,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Subscriptions</div>

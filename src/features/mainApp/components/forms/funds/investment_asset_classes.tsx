@@ -6,6 +6,8 @@ import useInvestmentAssetClasses, {
 } from "../../../hooks/transactions/useInvestmentAssetClasses";
 import { DataTable, TableContainer, SearchInput, Pagination, Badge, StatsPill, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 
@@ -19,20 +21,26 @@ const emptyForm = {
 
 export default function InvestmentAssetClassesForm() {
   const { assetClasses, loading, fetchAssetClasses, createAssetClass, updateAssetClass, deleteAssetClass } = useInvestmentAssetClasses();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingItem, setEditingItem] = useState<InvestmentAssetClass | null>(null);
 
   useEffect(() => { void fetchAssetClasses(); }, []);
 
-  const handleOpenCreate = () => { setEditingItem(null); setForm(true); };
-  const handleEdit = (item: InvestmentAssetClass) => { setEditingItem(item); setForm(true); };
-  const handleFormVisibility = (isOpen: boolean) => { setForm(isOpen); if (!isOpen) setEditingItem(null); };
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedItem = assetClasses.find((item) => String(item.id) === formRoute.editId);
+    if (matchedItem) setEditingItem(matchedItem);
+  }, [formRoute.editId, assetClasses]);
+
+  const handleOpenCreate = () => { setEditingItem(null); formRoute.openCreate(); };
+  const handleEdit = (item: InvestmentAssetClass) => { setEditingItem(item); formRoute.openEdit(item.id); };
+  const handleFormVisibility = (isOpen: boolean) => { formRoute.setOpen(isOpen); if (!isOpen) setEditingItem(null); };
   const handleDelete = async (id: number) => { if (window.confirm("Delete this asset class?")) await deleteAssetClass(id); };
 
   return (
     <div style={{ position: "relative" }}>
       <Data params={{ rows: assetClasses, loading, onEdit: handleEdit, onDelete: handleDelete, onOpenCreate: handleOpenCreate }} />
-      <Form params={{ form, setForm: handleFormVisibility }} onCreate={createAssetClass} onUpdate={updateAssetClass} editingItem={editingItem} />
+      <Form params={{ form: formRoute.isOpen, setForm: handleFormVisibility }} onCreate={createAssetClass} onUpdate={updateAssetClass} editingItem={editingItem} />
     </div>
   );
 }
@@ -160,14 +168,6 @@ function Form({ params, onCreate, onUpdate, editingItem }: FormProps & { onCreat
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

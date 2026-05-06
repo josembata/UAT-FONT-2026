@@ -1,26 +1,32 @@
 import { useEffect, useState, useMemo } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
 import useIdentificationTypes from "../../../hooks/investor_config/useIdentificationTypes";
 import type { IdentificationType, CreateIdentificationTypeDTO } from "../../../hooks/investor_config/useIdentificationTypes";
 import { api } from "../../../../../config/api";
 import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: IdentificationType[]; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; onEdit: (item: IdentificationType) => void; onDelete: (id: number) => Promise<void>; filterStatus: string; setFilterStatus: (v: string) => void; onOpenCreate: () => void } }
 
 export default function IdentificationTypesForm() {
   const { identificationTypes, loading, error, fetchIdentificationTypes, createIdentificationType, updateIdentificationType, deleteIdentificationType } = useIdentificationTypes();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingIdType, setEditingIdType] = useState<IdentificationType | null>(null);
   const [filterStatus, setFilterStatus] = useState("all");
   useEffect(() => { fetchIdentificationTypes(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = identificationTypes.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingIdType(matched);
+  }, [formRoute.editId, identificationTypes]);
   const handleDelete = async (id: number) => { if (window.confirm("Delete this type?")) await deleteIdentificationType(id); };
-  const handleEdit = (item: IdentificationType) => { setEditingIdType(item); setForm(true); };
-  const handleCloseForm = () => { setEditingIdType(null); setForm(false); };
-  const handleOpenCreate = () => { setEditingIdType(null); setForm(true); };
-  return <div style={{ position: "relative" }}><Data params={{ rows: identificationTypes, loading, error, form, setForm, onEdit: handleEdit, onDelete: handleDelete, filterStatus, setFilterStatus, onOpenCreate: handleOpenCreate }} /><Form params={{ form, setForm: handleCloseForm }} editingIdType={editingIdType} onCreate={createIdentificationType} onUpdate={updateIdentificationType} /></div>;
+  const handleEdit = (item: IdentificationType) => { setEditingIdType(item); formRoute.openEdit(item.id); };
+  const handleCloseForm = () => { setEditingIdType(null); formRoute.close(); };
+  const handleOpenCreate = () => { setEditingIdType(null); formRoute.openCreate(); };
+  return <div style={{ position: "relative" }}><Data params={{ rows: identificationTypes, loading, error, form: formRoute.isOpen, setForm: formRoute.setOpen, onEdit: handleEdit, onDelete: handleDelete, filterStatus, setFilterStatus, onOpenCreate: handleOpenCreate }} /><Form params={{ form: formRoute.isOpen, setForm: handleCloseForm }} editingIdType={editingIdType} onCreate={createIdentificationType} onUpdate={updateIdentificationType} /></div>;
 }
 
 function Data({ params }: DataProps) {
@@ -47,7 +53,7 @@ function Data({ params }: DataProps) {
     { key: 'isActive', label: 'Status', sortable: true, render: (value) => <Badge variant={value ? 'success' : 'danger'}>{value ? 'Active' : 'Inactive'}</Badge> },
   ];
   return (
-    <div className="p-0">
+    <div className="p-0 inv-route-form-hidden">
       <TableContainer title="Identification Types" stats={<div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white"><ImStatsBars className="h-4 w-4" /><span className="text-sm font-semibold">{filtered.length} of {params.rows.length} Types</span></div>} actions={<><SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search identification types..." /><CreateButton onClick={params.onOpenCreate}>New Identification Type</CreateButton></>}>
         <div className="mb-4 flex gap-2">
           <button onClick={() => params.setFilterStatus("all")} className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${params.filterStatus === "all" ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>All ({params.rows.length})</button>
@@ -81,8 +87,47 @@ function Form({ params, editingIdType, onCreate, onUpdate }: FormExtendedProps) 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => { const { name, value, type, checked } = e.target; setFormData({ ...formData, [name]: type === "checkbox" ? checked : value }); };
   const handleGenerateCode = async () => { setIsGeneratingCode(true); try { const response = await api.post<{ value: string }>("/foundation/number-sequences/generate/ID_TYPE"); setFormData((prev) => ({ ...prev, idTypeCode: response.data.value || "" })); } catch { setErrors((prev) => ({ ...prev, submit: "Failed to generate code" })); } finally { setIsGeneratingCode(false); } };
   const handleSubmit = async () => { const v: Record<string, string> = {}; if (!formData.idTypeCode.trim()) v.idTypeCode = "Code required"; if (!formData.idTypeName.trim()) v.idTypeName = "Name required"; if (Object.keys(v).length > 0) { setErrors(v); return; } setIsSubmitting(true); try { if (editingIdType) { await onUpdate(editingIdType.id, formData); } else { await onCreate(formData); } setFormData({ idTypeCode: "", idTypeName: "", isActive: true }); setErrors({}); params.setForm(false); } catch { setErrors({ submit: editingIdType ? "Failed to update type" : "Failed to save type" }); } finally { setIsSubmitting(false); } };
-  return <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}><form className="form" onSubmit={(e) => e.preventDefault()}><h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingIdType ? "Edit Identification Type" : "Add Identification Type"}</h3><div className="formRow"><label className="label">Code *</label><input name="idTypeCode" value={formData.idTypeCode} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.idTypeCode && <span className="error">{errors.idTypeCode}</span>}</div><div className="formRow"><button type="button" className="submit" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "Generating..." : "Generate Code"}</button></div><div className="formRow"><label className="label">Name *</label><input name="idTypeName" value={formData.idTypeName} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.idTypeName && <span className="error">{errors.idTypeName}</span>}</div><div className="formRow"><label className="label">Active</label><input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} className="checkbox" /></div>{errors.submit && <span className="error">{errors.submit}</span>}<div className="formRowSubmit"><button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? (editingIdType ? "Updating..." : "Saving...") : (editingIdType ? "Update Type" : "Save Type")}</button><button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button></div></form><div onClick={() => params.setForm(false)}><Overlay /></div></section>;
+  if (!params.form) return null;
+  return (
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingIdType ? "Edit Identification Type" : "New Identification Type"}</div>
+              <div className="inv-modal-subtitle">Set up valid identity document categories for investor onboarding.</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" onClick={() => params.setForm(false)}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Identity Mapping</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <FormField label="Type Code" req error={errors.idTypeCode}>
+                <div className="inv-code-wrap">
+                  <input name="idTypeCode" value={formData.idTypeCode} onChange={handleChange} className={`inv-input${errors.idTypeCode ? " inv-input-error" : ""}`} placeholder="e.g. PASSPORT" disabled={isSubmitting || isGeneratingCode} />
+                  <button type="button" className="inv-btn-generate" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "…" : "Generate"}</button>
+                </div>
+              </FormField>
+              <FormField label="Type Name" req error={errors.idTypeName}>
+                <input name="idTypeName" value={formData.idTypeName} onChange={handleChange} className={`inv-input${errors.idTypeName ? " inv-input-error" : ""}`} placeholder="Enter identification type" disabled={isSubmitting} />
+              </FormField>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} disabled={isSubmitting} />Active type</label>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? (editingIdType ? "Updating..." : "Creating...") : (editingIdType ? "Update Type" : "Create Type")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

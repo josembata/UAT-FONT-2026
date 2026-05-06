@@ -1,25 +1,32 @@
 import { useEffect, useState, useMemo } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
 import useInvestorTypes from "../../../hooks/investor_config/useInvestorTypes";
 import type { InvestorType, CreateInvestorTypeDTO } from "../../../hooks/investor_config/useInvestorTypes";
 import { api } from "../../../../../config/api";
 import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
-interface DataProps { params: { rows: InvestorType[]; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; onDelete: (id: number) => Promise<void>; onEdit: (item: InvestorType) => void; filterStatus: string; setFilterStatus: (v: string) => void } }
+interface DataProps { params: { rows: InvestorType[]; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; onDelete: (id: number) => Promise<void>; onEdit: (item: InvestorType) => void; filterStatus: string; setFilterStatus: (v: string) => void; onOpenCreate: () => void } }
 
 export default function InvestorTypesForm() {
   const { investorTypes, loading, error, fetchInvestorTypes, createInvestorType, deleteInvestorType, updateInvestorType } = useInvestorTypes();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [filterStatus, setFilterStatus] = useState("all");
   const [editingItem, setEditingItem] = useState<InvestorType | null>(null);
   useEffect(() => { fetchInvestorTypes(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = investorTypes.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingItem(matched);
+  }, [formRoute.editId, investorTypes]);
   const handleDelete = async (id: number) => { if (window.confirm("Delete this type?")) await deleteInvestorType(id); };
-  const handleEdit = (item: InvestorType) => { setEditingItem(item); setForm(true); };
-  const handleCloseForm = () => { setEditingItem(null); setForm(false); };
-  return <div style={{ position: "relative" }}><Data params={{ rows: investorTypes, loading, error, form, setForm, onDelete: handleDelete, onEdit: handleEdit, filterStatus, setFilterStatus }} /><Form params={{ form, setForm }} onCreate={createInvestorType} editingItem={editingItem} onUpdate={updateInvestorType} onCloseForm={handleCloseForm} /></div>;
+  const handleEdit = (item: InvestorType) => { setEditingItem(item); formRoute.openEdit(item.id); };
+  const handleCloseForm = () => { setEditingItem(null); formRoute.close(); };
+  const handleOpenCreate = () => { setEditingItem(null); formRoute.openCreate(); };
+  return <div style={{ position: "relative" }}><Data params={{ rows: investorTypes, loading, error, form: formRoute.isOpen, setForm: formRoute.setOpen, onDelete: handleDelete, onEdit: handleEdit, filterStatus, setFilterStatus, onOpenCreate: handleOpenCreate }} /><Form params={{ form: formRoute.isOpen, setForm: handleCloseForm }} onCreate={createInvestorType} editingItem={editingItem} onUpdate={updateInvestorType} onCloseForm={handleCloseForm} /></div>;
 }
 
 function Data({ params }: DataProps) {
@@ -70,7 +77,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="p-0">
+    <div className="p-0 inv-route-form-hidden">
       <TableContainer
         title="Investor Types"
         stats={
@@ -88,7 +95,7 @@ function Data({ params }: DataProps) {
               onChange={setSearchTerm}
               placeholder="Search investor types..."
             />
-            <CreateButton onClick={() => params.setForm(true)}>
+            <CreateButton onClick={params.onOpenCreate}>
               New Type
             </CreateButton>
           </>
@@ -159,12 +166,61 @@ function Form({ params, onCreate, editingItem, onUpdate, onCloseForm }: FormExte
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingCode, setIsGeneratingCode] = useState(false);
-  useEffect(() => { if (editingItem) { setFormData({ investorTypeCode: editingItem.investorTypeCode, investorTypeName: editingItem.investorTypeName, isActive: editingItem.isActive }); } }, [editingItem]);
+  useEffect(() => {
+    if (editingItem) {
+      setFormData({ investorTypeCode: editingItem.investorTypeCode, investorTypeName: editingItem.investorTypeName, isActive: editingItem.isActive });
+      setErrors({});
+      return;
+    }
+    if (params.form) {
+      setFormData({ investorTypeCode: "", investorTypeName: "", isActive: true });
+      setErrors({});
+    }
+  }, [editingItem, params.form]);
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => { const { name, value, type, checked } = e.target; setFormData({ ...formData, [name]: type === "checkbox" ? checked : value }); };
   const handleSubmit = async () => { const v: Record<string, string> = {}; if (!formData.investorTypeCode.trim()) v.investorTypeCode = "Code required"; if (!formData.investorTypeName.trim()) v.investorTypeName = "Name required"; if (Object.keys(v).length > 0) { setErrors(v); return; } setIsSubmitting(true); try { if (editingItem && onUpdate) { await onUpdate(editingItem.id, formData); } else { await onCreate(formData); } setFormData({ investorTypeCode: "", investorTypeName: "", isActive: true }); setErrors({}); params.setForm(false); onCloseForm?.();} catch { setErrors({ submit: "Failed to save type" }); } finally { setIsSubmitting(false); } };
   const handleGenerateCode = async () => { setIsGeneratingCode(true); try { const response = await api.post<{ value: string }>("/foundation/number-sequences/generate/INVESTOR_TYPE"); setFormData((prev) => ({ ...prev, investorTypeCode: response.data.value || "" })); } catch { setErrors((prev) => ({ ...prev, submit: "Failed to generate code" })); } finally { setIsGeneratingCode(false); } };
-  return <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}><form className="form" onSubmit={(e) => e.preventDefault()}><h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingItem ? "Edit Investor Type" : "Add Investor Type"}</h3><div className="formRow"><label className="label">Code *</label><input name="investorTypeCode" value={formData.investorTypeCode} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.investorTypeCode && <span className="error">{errors.investorTypeCode}</span>}</div><div className="formRow"><button type="button" className="submit" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "Generating..." : "Generate Code"}</button></div><div className="formRow"><label className="label">Name *</label><input name="investorTypeName" value={formData.investorTypeName} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.investorTypeName && <span className="error">{errors.investorTypeName}</span>}</div><div className="formRow"><label className="label">Active</label><input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} className="checkbox" /></div>{errors.submit && <span className="error">{errors.submit}</span>}<div className="formRowSubmit"><button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "Saving..." : editingItem ? "Update Type" : "Save Type"}</button><button type="button" className="submit lColor1 cancel-button" onClick={() => { params.setForm(false); onCloseForm?.(); }} disabled={isSubmitting}>Cancel</button></div></form><div onClick={() => { params.setForm(false); onCloseForm?.(); }}><Overlay /></div></section>;
+  if (!params.form) return null;
+  return (
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { params.setForm(false); onCloseForm?.(); } }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingItem ? "Edit Investor Type" : "New Investor Type"}</div>
+              <div className="inv-modal-subtitle">Classify investor profiles for segmentation and reporting.</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" onClick={() => { params.setForm(false); onCloseForm?.(); }}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Type Definition</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <FormField label="Type Code" req error={errors.investorTypeCode}>
+                <div className="inv-code-wrap">
+                  <input name="investorTypeCode" value={formData.investorTypeCode} onChange={handleChange} className={`inv-input${errors.investorTypeCode ? " inv-input-error" : ""}`} placeholder="e.g. RETAIL" disabled={isSubmitting || isGeneratingCode} />
+                  <button type="button" className="inv-btn-generate" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "…" : "Generate"}</button>
+                </div>
+              </FormField>
+              <FormField label="Type Name" req error={errors.investorTypeName}>
+                <input name="investorTypeName" value={formData.investorTypeName} onChange={handleChange} className={`inv-input${errors.investorTypeName ? " inv-input-error" : ""}`} placeholder="Enter investor type name" disabled={isSubmitting} />
+              </FormField>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} disabled={isSubmitting} />Active type</label>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => { params.setForm(false); onCloseForm?.(); }} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? (editingItem ? "Updating..." : "Creating...") : (editingItem ? "Update Type" : "Create Type")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

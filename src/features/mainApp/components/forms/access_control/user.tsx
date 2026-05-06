@@ -4,7 +4,9 @@ import { FaLock, FaLockOpen, FaUserCheck } from "react-icons/fa";
 import useUsers, { type SaveUserDTO, type User } from "../../../hooks/access_control/useUsers";
 import useRoles from "../../../hooks/access_control/useRoles";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { CreateButton } from "../shared/CreateButton";
 import { Badge, DataTable, Pagination, type Column } from "../DataTable";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -35,7 +37,7 @@ interface DataProps {
 export default function UsersForm() {
   const { users, loading, error, pagination, fetchUsers, saveUser, approveUser, lockUser, unlockUser, deleteUser } = useUsers();
   const { roles, fetchRoles } = useRoles();
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [query, setQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "locked" | "inactive">("all");
@@ -47,15 +49,20 @@ export default function UsersForm() {
   useEffect(() => {
     void fetchUsers({ paged: true, page: 0, size: pagination.size, q: query, status: filterStatus });
   }, [query, filterStatus]);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedUser = users.find((item) => String(item.id) === formRoute.editId);
+    if (matchedUser) setEditingUser(matchedUser);
+  }, [formRoute.editId, users]);
 
   const handleOpenCreate = () => {
     setEditingUser(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleEdit = (item: User) => {
     setEditingUser(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleDelete = async (id: number) => {
@@ -77,13 +84,13 @@ export default function UsersForm() {
 
   const handleSave = async (payload: SaveUserDTO) => {
     const saved = await saveUser(payload);
-    setForm(false);
+    formRoute.close();
     setEditingUser(null);
     return saved;
   };
 
   const handleClose = () => {
-    setForm(false);
+    formRoute.close();
     setEditingUser(null);
   };
 
@@ -95,7 +102,7 @@ export default function UsersForm() {
           pagination,
           loading,
           error,
-          form,
+          form: formRoute.isOpen,
           setForm: handleOpenCreate,
           query,
           setQuery,
@@ -110,7 +117,7 @@ export default function UsersForm() {
           onPageSizeChange: (size) => void fetchUsers({ paged: true, page: 0, size, q: query, status: filterStatus }),
         }}
       />
-      <Form params={{ form, setForm: handleClose }} roles={roles} editingUser={editingUser} onSave={handleSave} />
+      <Form params={{ form: formRoute.isOpen, setForm: handleClose }} roles={roles} editingUser={editingUser} onSave={handleSave} />
     </div>
   );
 }
@@ -178,7 +185,7 @@ function Data({ params }: DataProps) {
   const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Users</div>
@@ -431,5 +438,5 @@ function Form({ params, roles, editingUser, onSave }: FormExtraProps) {
 
 // ==================== BUTTON ====================
 function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(true)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New User</button>;
+  return <CreateButton onClick={() => params.setForm(true)}>New User</CreateButton>;
 }

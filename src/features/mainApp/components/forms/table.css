@@ -258,6 +258,67 @@
   background: linear-gradient(135deg, #b7791f, #d69e2e);
 }
 
+@media (max-width: 768px) {
+  .table-container {
+    border-radius: 18px;
+  }
+
+  .top-sub-container,
+  .top-sub-container-left {
+    padding: 16px;
+    align-items: stretch;
+  }
+
+  .top-sub-container-right {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .data-stats {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .table-search {
+    width: 100%;
+  }
+
+  .table-search input {
+    width: 100%;
+  }
+
+  .table {
+    min-width: 720px;
+  }
+}
+
+@media (max-width: 560px) {
+  .heading h1,
+  .heading h2 {
+    font-size: 1.25rem;
+  }
+
+  .top-sub-container,
+  .top-sub-container-left {
+    padding: 14px;
+  }
+
+  .table th,
+  .table td {
+    padding: 12px 14px;
+  }
+
+  .actions-column {
+    flex-wrap: nowrap;
+  }
+
+  .action-button {
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 12px;
+  }
+}
+
 .submit-btn {
   display: inline-flex;
   align-items: center;

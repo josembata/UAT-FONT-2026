@@ -6,7 +6,9 @@ import useRedemptionPayments from "../../../hooks/transactions/useRedemptionPaym
 import type { RedemptionPayment, CreateRedemptionPaymentDTO } from "../../../hooks/transactions/useRedemptionPayments";
 import useRedemptions from "../../../hooks/transactions/useRedemptions";
 import useTransactionOptions from "../../../hooks/transactions/useTransactionOptions";
+import { CreateButton } from "../shared/CreateButton";
 import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../shared/DataTable";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 function getPaymentStatus(row: RedemptionPayment): string {
   if (row.reversedAt) return "Reversed";
@@ -56,7 +58,8 @@ export default function RedemptionPaymentsForm() {
   const { redemptions, fetchRedemptions } = useRedemptions();
   const { fetchOptions } = useTransactionOptions();
   const [options, setOptions] = useState<{ paymentMethods: any[]; investorBankAccounts: any[] }>({ paymentMethods: [], investorBankAccounts: [] });
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingPayment, setEditingPayment] = useState<RedemptionPayment | null>(null);
 
   useEffect(() => {
@@ -65,14 +68,20 @@ export default function RedemptionPaymentsForm() {
     fetchOptions().then((data) => setOptions({ paymentMethods: data.paymentMethods, investorBankAccounts: data.investorBankAccounts }));
   }, []);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedPayment = redemptionPayments.find((item) => String(item.id) === formRoute.editId);
+    if (matchedPayment) setEditingPayment(matchedPayment);
+  }, [formRoute.editId, redemptionPayments]);
+
   const handleEdit = (item: RedemptionPayment) => {
     setEditingPayment(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleFormVisibility = (isOpen: boolean) => {
-    setForm(isOpen);
-    if (!isOpen) setEditingPayment(null);
+    formRoute.setOpen(isOpen);
+    setEditingPayment(null);
   };
 
   const handleDelete = async (id: number) => {
@@ -163,7 +172,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <TableContainer
         title="Redemption Payments"
         subtitle="Settlement register for approved redemption cash movements and reversals."
@@ -359,5 +368,5 @@ function Form({ params, onCreate, onUpdate, editingPayment, redemptions, options
 }
 
 function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(!params.form)} className="submit-btn">Record Payment</button>;
+  return <CreateButton onClick={() => params.setForm(true)}>Record Payment</CreateButton>;
 }

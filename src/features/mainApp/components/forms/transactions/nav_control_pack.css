@@ -484,3 +484,16 @@
   .nav-pack-button,
   .nav-pack-action-button { width: 100%; }
 }
+
+@media (max-width: 560px) {
+  .nav-pack-page { padding: 12px; }
+  .nav-pack-hero,
+  .nav-pack-surface,
+  .nav-pack-modal-head,
+  .nav-pack-modal-body,
+  .nav-pack-modal-actions,
+  .nav-pack-table-toolbar { padding-left: 14px; padding-right: 14px; }
+  .nav-pack-hero,
+  .nav-pack-surface,
+  .nav-pack-modal { border-radius: 18px; }
+}

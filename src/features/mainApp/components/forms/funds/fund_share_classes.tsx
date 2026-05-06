@@ -190,7 +190,7 @@ export default function FundShareClassesForm() {
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(240px, 320px) 1fr", gap: 16 }}>
+        <div className="inv-mobile-two-pane" style={{ display: "grid", gridTemplateColumns: "minmax(240px, 320px) 1fr", gap: 16 }}>
           <div style={panelStyle}>
             <label style={fieldLabelStyle}>Fund Scope</label>
             <select className="select dbColor" value={selectedFundId} onChange={(event) => { setSelectedFundId(event.target.value); setNavForm((current) => ({ ...current, shareClassId: "" })); }}>
@@ -203,7 +203,7 @@ export default function FundShareClassesForm() {
 
           <div style={panelStyle}>
             <h3 style={panelTitleStyle}>{shareClassForm.id ? "Edit Share Class" : "Class Definition"}</h3>
-            <div style={formGridStyle}>
+            <div className="inv-mobile-detail-grid" style={formGridStyle}>
               <Field label="Fund *">
                 <select className="select dbColor" value={shareClassForm.fundId} onChange={(event) => setShareClassForm((current) => ({ ...current, fundId: event.target.value }))}>
                   <option value="">Select fund</option>
@@ -227,12 +227,12 @@ export default function FundShareClassesForm() {
               <Field label="Performance Fee %"><input type="number" step="0.0001" className="input dbColor" value={shareClassForm.performanceFeeRate} onChange={(event) => setShareClassForm((current) => ({ ...current, performanceFeeRate: event.target.value }))} /></Field>
               <Field label="Notes"><textarea className="input dbColor" rows={3} value={shareClassForm.notes} onChange={(event) => setShareClassForm((current) => ({ ...current, notes: event.target.value }))} /></Field>
             </div>
-            <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginTop: 12 }}>
+            <div className="inv-mobile-filter-row" style={{ display: "flex", gap: 20, flexWrap: "wrap", marginTop: 12 }}>
               <label style={checkboxLabelStyle}><input type="checkbox" checked={shareClassForm.defaultClass} onChange={(event) => setShareClassForm((current) => ({ ...current, defaultClass: event.target.checked }))} /> Default Class</label>
               <label style={checkboxLabelStyle}><input type="checkbox" checked={shareClassForm.isActive} onChange={(event) => setShareClassForm((current) => ({ ...current, isActive: event.target.checked }))} /> Active</label>
             </div>
             {formError && <div className="error" style={{ marginTop: 12 }}>{formError}</div>}
-            <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
+            <div className="inv-mobile-filter-row" style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
               <button type="button" className="submit pbColor lColor1" onClick={() => void submitShareClass()} disabled={submitting || shareClassLoading}>{submitting ? "Saving..." : shareClassForm.id ? "Update Class" : "Save Class"}</button>
               <button type="button" className="submit lColor1 cancel-button" onClick={resetShareClassForm}>Clear</button>
             </div>
@@ -240,7 +240,7 @@ export default function FundShareClassesForm() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 20 }}>
+      <div className="inv-mobile-two-pane" style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 20 }}>
         <div className="p-0">
           <table className="table">
             <thead>
@@ -279,7 +279,7 @@ export default function FundShareClassesForm() {
 
         <div style={panelStyle}>
           <h3 style={panelTitleStyle}>Class NAV Desk</h3>
-          <div style={formGridStyle}>
+          <div className="inv-mobile-detail-grid" style={formGridStyle}>
             <Field label="Share Class *">
               <select className="select dbColor" value={navForm.shareClassId} onChange={(event) => setNavForm((current) => ({ ...current, shareClassId: event.target.value }))}>
                 <option value="">Select share class</option>

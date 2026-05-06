@@ -514,4 +514,113 @@ section.dash-shell > article.dash-panel { margin: 16px 40px 0; }
   .dash-main-grid { grid-template-columns: 1fr; }
   .aging-grid { grid-template-columns: 1fr 1fr; }
   section.dash-shell > article.dash-panel { margin: 16px 20px 0; }
+  .dash-hero {
+    padding-top: 24px;
+    padding-bottom: 22px;
+    gap: 18px;
+  }
+  .dash-hero-metrics {
+    width: 100%;
+    flex-direction: column;
+  }
+  .dash-hero-metrics > div + div {
+    border-left: none;
+    border-top: 1px solid var(--d-border-gold);
+  }
+  .dash-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding-top: 16px;
+  }
+  .dash-tab {
+    flex: 0 0 auto;
+    padding: 0 16px;
+  }
+  .dash-audit-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-left: 20px;
+    margin-right: 20px;
+  }
+  .dash-audit-filter-field {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dash-audit-filter-field input[type="date"] {
+    width: 100%;
+  }
+  .dash-audit-filter-copy {
+    margin-left: 0;
+  }
+  .dash-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .dash-panel header {
+    padding: 14px 16px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .dash-panel-actions,
+  .bar-chart-wrap,
+  .line-wrap,
+  .donut-wrap,
+  .leader-board,
+  .funnel-wrap,
+  .heatmap-wrap {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .donut-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .heatmap-grid {
+    grid-template-columns: repeat(10, 1fr);
+  }
+}
+
+@media (max-width:560px) {
+  .dash-shell {
+    padding-bottom: 28px;
+  }
+  .dash-hero,.dash-tabs,.dash-audit-filter-bar,.dash-kpi-grid,.dash-main-grid {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .dash-hero h1 {
+    font-size: 22px;
+  }
+  .dash-hero > div > p {
+    font-size: 12px;
+    max-width: 100%;
+  }
+  .dash-kpi {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .dash-kpi h3 {
+    font-size: 18px;
+  }
+  section.dash-shell > article.dash-panel {
+    margin: 12px 12px 0;
+  }
+  .bar-chart-canvas {
+    gap: 6px;
+    height: 150px;
+  }
+  .bar-label,
+  .line-labels span,
+  .donut-legend span {
+    font-size: 9px;
+  }
+  .aging-grid {
+    grid-template-columns: 1fr;
+  }
+  .heatmap-grid {
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
 }

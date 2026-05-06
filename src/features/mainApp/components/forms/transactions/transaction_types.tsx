@@ -5,6 +5,8 @@ import type { TransactionType, CreateTransactionTypeDTO } from "../../../hooks/t
 import { api } from "../../../../../config/api";
 import { DataTable, TableContainer, SearchInput, Badge, StatsPill, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps {
@@ -21,19 +23,24 @@ const emptyForm = { typeCode: "", typeName: "", description: "", isActive: true 
 
 export default function TransactionTypesForm() {
   const { transactionTypes, loading, fetchTransactionTypes, createTransactionType, updateTransactionType, deleteTransactionType } = useTransactionTypes();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingType, setEditingType] = useState<TransactionType | null>(null);
 
   useEffect(() => { fetchTransactionTypes(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedType = transactionTypes.find((item) => String(item.id) === formRoute.editId);
+    if (matchedType) setEditingType(matchedType);
+  }, [formRoute.editId, transactionTypes]);
 
-  const handleEdit = (item: TransactionType) => { setEditingType(item); setForm(true); };
-  const handleFormVisibility = (isOpen: boolean) => { setForm(isOpen); if (!isOpen) setEditingType(null); };
+  const handleEdit = (item: TransactionType) => { setEditingType(item); formRoute.openEdit(item.id); };
+  const handleFormVisibility = (isOpen: boolean) => { formRoute.setOpen(isOpen); if (!isOpen) setEditingType(null); };
   const handleDelete = async (id: number) => { if (window.confirm("Delete this type?")) await deleteTransactionType(id); };
 
   return (
     <div style={{ position: "relative" }}>
       <Data params={{ rows: transactionTypes, loading, setForm: handleFormVisibility, onEdit: handleEdit, onDelete: handleDelete }} />
-      <Form params={{ form, setForm: handleFormVisibility }} onCreate={createTransactionType} onUpdate={updateTransactionType} editingType={editingType} />
+      <Form params={{ form: formRoute.isOpen, setForm: handleFormVisibility }} onCreate={createTransactionType} onUpdate={updateTransactionType} editingType={editingType} />
     </div>
   );
 }
@@ -132,14 +139,6 @@ function Form({ params, onCreate, onUpdate, editingType }: FormExtendedProps) {
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

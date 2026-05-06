@@ -259,7 +259,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap" style={{ padding: 16 }}>
+    <div className="inv-table-wrap inv-mobile-workspace" style={{ padding: 16 }}>
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">General Ledger</div>
@@ -267,7 +267,7 @@ function Data({ params }: DataProps) {
         </div>
         <div className="inv-toolbar-right">
           <StatsPill><ImStatsBars style={{ fontSize: '13px' }} />{filteredEntries.length} Entries</StatsPill>
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div className="inv-mobile-filter-row" style={{ display: 'flex', gap: '10px' }}>
             <button 
               className={viewMode === "ledger" ? "submit pbColor lColor1" : "submit"}
               onClick={() => setViewMode("ledger")}
@@ -303,7 +303,7 @@ function Data({ params }: DataProps) {
       )}
 
       {/* Filters */}
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 5px', flexWrap: 'wrap' }}>
+      <div className="inv-mobile-filter-row" style={{ display: 'flex', gap: '10px', marginBottom: '15px', padding: '0 5px', flexWrap: 'wrap' }}>
         <select className="select dbColor" value={params.filterAccount} onChange={(e) => params.setFilterAccount(e.target.value)}
           style={{ padding: '6px 15px', fontSize: '13px', width: 'auto' }}>
           <option value="all">All Accounts</option>
@@ -330,7 +330,7 @@ function Data({ params }: DataProps) {
       </div>
 
       {/* Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '15px', marginBottom: '20px', padding: '0 5px' }}>
+      <div className="inv-mobile-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '15px', marginBottom: '20px', padding: '0 5px' }}>
         <div style={{ backgroundColor: '#f8fafc', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
           <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '5px' }}>Total Debits</div>
           <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#3b82f6' }}>{formatCurrency(totalDebits)}</div>
@@ -352,7 +352,7 @@ function Data({ params }: DataProps) {
         <div>
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#333', marginBottom: '15px' }}>Trial Balance</h3>
           <DataTable data={params.accountSummaries} columns={trialBalanceColumns} rowKey="account_code" emptyMessage="No trial balance rows found" />
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 24, padding: "12px 4px 0", fontSize: 13, fontWeight: 700, color: "#334155" }}>
+          <div className="inv-mobile-filter-row" style={{ display: "flex", justifyContent: "flex-end", gap: 24, padding: "12px 4px 0", fontSize: 13, fontWeight: 700, color: "#334155" }}>
             <span>Total Debit: {formatCurrency(params.accountSummaries.reduce((sum, a) => sum + a.total_debits, 0))}</span>
             <span>Total Credit: {formatCurrency(params.accountSummaries.reduce((sum, a) => sum + a.total_credits, 0))}</span>
           </div>

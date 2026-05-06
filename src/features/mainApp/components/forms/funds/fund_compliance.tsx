@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { FaArrowDownLong, FaArrowUpLong, FaPenToSquare, FaPlus } from "react-icons/fa6";
+import { FaArrowDownLong, FaArrowUpLong, FaPenToSquare } from "react-icons/fa6";
 import { ImStatsBars } from "react-icons/im";
 import { RiDeleteBin5Line } from "react-icons/ri";
 import useFunds, { type Fund } from "../../../hooks/funds/useFunds";
@@ -11,6 +11,9 @@ import useFundCompliance, {
   type FundComplianceRuleType,
   type SaveFundComplianceRuleDTO,
 } from "../../../hooks/transactions/useFundCompliance";
+import { CreateButton } from "../shared/CreateButton";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface RuleFormState {
   id?: number;
@@ -51,7 +54,7 @@ export default function FundComplianceForm() {
   const { instruments, fetchInstruments } = useInvestmentInstruments();
   const { rules, breaches, loading, error, fetchRules, saveRule, deleteRule, fetchBreaches, evaluateFund, updateBreachStatus } = useFundCompliance();
   const [selectedFundId, setSelectedFundId] = useState("");
-  const [ruleModalOpen, setRuleModalOpen] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingRule, setEditingRule] = useState<FundComplianceRule | null>(null);
   const [breachStatusFilter, setBreachStatusFilter] = useState<"ALL" | "OPEN" | "WAIVED" | "RESOLVED">("OPEN");
   const [evaluationMessage, setEvaluationMessage] = useState<{ tone: "neutral" | "success" | "warning"; text: string } | null>(null);
@@ -93,6 +96,12 @@ export default function FundComplianceForm() {
     if (!selectedFundId || !window.confirm("Delete this compliance rule?")) return;
     await deleteRule(ruleId, Number(selectedFundId));
   };
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedRule = rules.find((item) => String(item.id) === formRoute.editId);
+    if (matchedRule) setEditingRule(matchedRule);
+  }, [formRoute.editId, rules]);
 
   const handleEvaluate = async () => {
     if (!selectedFundId) {
@@ -155,7 +164,7 @@ export default function FundComplianceForm() {
           </h2>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 280px) repeat(4, minmax(120px, 1fr))", gap: "12px", marginTop: "12px", alignItems: "stretch" }}>
+        <div className="inv-mobile-detail-grid inv-mobile-compliance-top-grid" style={{ display: "grid", gridTemplateColumns: "minmax(220px, 280px) repeat(4, minmax(120px, 1fr))", gap: "12px", marginTop: "12px", alignItems: "stretch" }}>
           <div style={panelStyle}>
             <label style={labelStyle}>Fund</label>
             <select className="select dbColor" value={selectedFundId} onChange={(event) => setSelectedFundId(event.target.value)}>
@@ -169,14 +178,12 @@ export default function FundComplianceForm() {
           <MetricCard title="Hard Stops" value={metrics.hardStops} tone="#1d4ed8" />
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", marginTop: "16px", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            <button type="button" className="submit-btn" onClick={() => { setEditingRule(null); setRuleModalOpen(true); }} disabled={!selectedFundId}>
-              <FaPlus style={{ marginRight: "8px" }} />New Rule
-            </button>
-            <button type="button" className="submit-btn" style={{ background: "#0f766e" }} onClick={() => void handleEvaluate()} disabled={!selectedFundId || loading || isEvaluating}>
+        <div className="inv-mobile-card-head" style={{ display: "flex", justifyContent: "space-between", gap: "12px", marginTop: "16px", flexWrap: "wrap" }}>
+          <div className="inv-mobile-filter-row" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <CreateButton onClick={() => { setEditingRule(null); formRoute.openCreate(); }} disabled={!selectedFundId}>New Rule</CreateButton>
+            <CreateButton variant="success" onClick={() => void handleEvaluate()} disabled={!selectedFundId || loading || isEvaluating}>
               {isEvaluating ? "Evaluating..." : "Evaluate Portfolio"}
-            </button>
+            </CreateButton>
           </div>
           <select className="select dbColor" value={breachStatusFilter} onChange={(event) => setBreachStatusFilter(event.target.value as "ALL" | "OPEN" | "WAIVED" | "RESOLVED")} style={{ width: "220px" }}>
             <option value="OPEN">Open breaches</option>
@@ -194,7 +201,7 @@ export default function FundComplianceForm() {
         <div className="top-sub-container-left">
           <h2 className="heading"><span>Rules</span><span className="gradient-line"></span></h2>
         </div>
-        <RulesTable rules={rules} onEdit={(rule) => { setEditingRule(rule); setRuleModalOpen(true); }} onDelete={(id) => void handleDelete(id)} />
+        <RulesTable rules={rules} onEdit={(rule) => { setEditingRule(rule); formRoute.openEdit(rule.id); }} onDelete={(id) => void handleDelete(id)} />
       </section>
 
       <section className="p-0">
@@ -205,8 +212,8 @@ export default function FundComplianceForm() {
       </section>
 
       <RuleModal
-        open={ruleModalOpen}
-        onClose={() => { setRuleModalOpen(false); setEditingRule(null); }}
+        open={formRoute.isOpen}
+        onClose={() => { formRoute.close(); setEditingRule(null); }}
         onSave={saveRule}
         fund={selectedFund}
         editingRule={editingRule}
@@ -413,14 +420,6 @@ function RuleModal({
       setSubmitting(false);
     }
   };
-
-  const F = ({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className="inv-label">{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>

@@ -8,6 +8,8 @@ import type { InvestorNominee, CreateInvestorNomineeDTO } from "../../../hooks/i
 import useInvestors from "../../../hooks/investor_management/useInvestors";
 import { formatApiError } from "../../../shared/utils/formatApiError";
 import { markApiErrorHandled } from "../../../../../config/api";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: InvestorNominee[]; loading: boolean; error: string | null; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: InvestorNominee) => void; onDelete: (id: number) => Promise<void> } }
@@ -15,13 +17,20 @@ interface DataProps { params: { rows: InvestorNominee[]; loading: boolean; error
 export default function InvestorNomineesForm() {
   const { investorNominees, loading, error, fetchInvestorNominees, createInvestorNominee, updateInvestorNominee, deleteInvestorNominee } = useInvestorNominees();
   const { investors, fetchInvestors } = useInvestors();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingNominee, setEditingNominee] = useState<InvestorNominee | null>(null);
 
   useEffect(() => {
     fetchInvestorNominees();
     fetchInvestors();
   }, []);
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedNominee = investorNominees.find((item) => String(item.id) === formRoute.editId);
+    if (matchedNominee) setEditingNominee(matchedNominee);
+  }, [formRoute.editId, investorNominees]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Delete this nominee?")) {
@@ -31,14 +40,12 @@ export default function InvestorNomineesForm() {
 
   const handleEdit = (item: InvestorNominee) => {
     setEditingNominee(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleFormVisibility = (isOpen: boolean) => {
-    setForm(isOpen);
-    if (!isOpen) {
-      setEditingNominee(null);
-    }
+    formRoute.setOpen(isOpen);
+    setEditingNominee(null);
   };
 
   return <div style={{ position: "relative" }}><Data params={{ rows: investorNominees, loading, error, form, setForm: handleFormVisibility, onEdit: handleEdit, onDelete: handleDelete }} /><Form params={{ form, setForm: handleFormVisibility }} editingNominee={editingNominee} onCreate={createInvestorNominee} onUpdate={updateInvestorNominee} investors={investors} /></div>;
@@ -116,14 +123,6 @@ function Form({ params, editingNominee, onCreate, onUpdate, investors }: Extende
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

@@ -3,7 +3,9 @@ import { ImStatsBars } from "react-icons/im";
 import useRoles from "../../../hooks/access_control/useRoles";
 import type { Role, CreateRoleDTO } from "../../../hooks/access_control/useRoles";
 import { api } from "../../../../../config/api";
+import { CreateButton } from "../shared/CreateButton";
 import { Badge, DataTable, type Column } from "../DataTable";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -26,13 +28,18 @@ interface DataProps {
 
 export default function RolesForm() {
   const { roles, loading, error, fetchRoles, createRole, updateRole, deleteRole } = useRoles();
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [editingRole, setEditingRole] = useState<Role | null>(null);
   const [filterStatus, setFilterStatus] = useState("all");
 
   useEffect(() => {
     fetchRoles();
   }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedRole = roles.find((item) => String(item.id) === formRoute.editId);
+    if (matchedRole) setEditingRole(matchedRole);
+  }, [formRoute.editId, roles]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Are you sure you want to delete this role?")) {
@@ -42,23 +49,23 @@ export default function RolesForm() {
 
   const handleEdit = (item: Role) => {
     setEditingRole(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleOpenCreate = () => {
     setEditingRole(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleCloseForm = () => {
     setEditingRole(null);
-    setForm(false);
+    formRoute.close();
   };
 
   return (
     <div style={{ position: "relative" }}>
-      <Data params={{ roles, loading, error, form, setForm: handleOpenCreate, filterStatus, setFilterStatus, onEdit: handleEdit, onDelete: handleDelete, onRefresh: fetchRoles }} />
-      <Form params={{ form, setForm: handleCloseForm }} editingRole={editingRole} onCreate={createRole} onUpdate={updateRole} />
+      <Data params={{ roles, loading, error, form: formRoute.isOpen, setForm: handleOpenCreate, filterStatus, setFilterStatus, onEdit: handleEdit, onDelete: handleDelete, onRefresh: fetchRoles }} />
+      <Form params={{ form: formRoute.isOpen, setForm: handleCloseForm }} editingRole={editingRole} onCreate={createRole} onUpdate={updateRole} />
     </div>
   );
 }
@@ -124,7 +131,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Roles</div>
@@ -336,5 +343,5 @@ function Form({ params, editingRole, onCreate, onUpdate }: FormExtendedProps) {
 }
 
 function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(true)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Role</button>;
+  return <CreateButton onClick={() => params.setForm(true)}>New Role</CreateButton>;
 }

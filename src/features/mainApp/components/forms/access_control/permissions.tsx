@@ -4,7 +4,9 @@ import usePermissions from "../../../hooks/access_control/usePermissions";
 import type { Permission, CreatePermissionDTO } from "../../../hooks/access_control/usePermissions";
 import useSystemModules from "../../../hooks/master_setup/useSystemModules";
 import { api } from "../../../../../config/api";
+import { CreateButton } from "../shared/CreateButton";
 import { DataTable, type Column } from "../DataTable";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -27,13 +29,18 @@ interface DataProps {
 export default function PermissionsForm() {
   const { permissions, loading, error, fetchPermissions, createPermission, updatePermission, deletePermission } = usePermissions();
   const { modules, fetchModules } = useSystemModules();
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [editingPermission, setEditingPermission] = useState<Permission | null>(null);
   const [filterModule, setFilterModule] = useState<string>("all");
 
   useEffect(() => {
     void Promise.allSettled([fetchPermissions(), fetchModules()]);
   }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedPermission = permissions.find((item) => String(item.id) === formRoute.editId);
+    if (matchedPermission) setEditingPermission(matchedPermission);
+  }, [formRoute.editId, permissions]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Are you sure you want to delete this permission?")) {
@@ -43,23 +50,23 @@ export default function PermissionsForm() {
 
   const handleEdit = (item: Permission) => {
     setEditingPermission(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleOpenCreate = () => {
     setEditingPermission(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleCloseForm = () => {
     setEditingPermission(null);
-    setForm(false);
+    formRoute.close();
   };
 
   return (
     <div style={{ position: "relative" }}>
-      <Data params={{ permissions, loading, error, form, setForm: handleOpenCreate, filterModule, setFilterModule, onEdit: handleEdit, onDelete: handleDelete }} />
-      <Form params={{ form, setForm: handleCloseForm }} editingPermission={editingPermission} onCreate={createPermission} onUpdate={updatePermission} modules={modules.map((m) => ({ id: m.id, name: m.moduleName, code: m.moduleCode }))} />
+      <Data params={{ permissions, loading, error, form: formRoute.isOpen, setForm: handleOpenCreate, filterModule, setFilterModule, onEdit: handleEdit, onDelete: handleDelete }} />
+      <Form params={{ form: formRoute.isOpen, setForm: handleCloseForm }} editingPermission={editingPermission} onCreate={createPermission} onUpdate={updatePermission} modules={modules.map((m) => ({ id: m.id, name: m.moduleName, code: m.moduleCode }))} />
     </div>
   );
 }
@@ -113,7 +120,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Permissions</div>
@@ -334,5 +341,5 @@ function Form({ params, modules, editingPermission, onCreate, onUpdate }: FormEx
 }
 
 function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(true)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Permission</button>;
+  return <CreateButton onClick={() => params.setForm(true)}>New Permission</CreateButton>;
 }

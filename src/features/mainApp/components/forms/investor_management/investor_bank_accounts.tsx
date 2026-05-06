@@ -9,6 +9,8 @@ import useInvestors from "../../../hooks/investor_management/useInvestors";
 import useCurrencies from "../../../hooks/master_setup/useCurrencies";
 import { formatApiError } from "../../../shared/utils/formatApiError";
 import { markApiErrorHandled } from "../../../../../config/api";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: InvestorBankAccount[]; loading: boolean; error: string | null; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: InvestorBankAccount) => void; onDelete: (id: number) => Promise<void> } }
@@ -17,7 +19,8 @@ export default function InvestorBankAccountsForm() {
   const { investorBankAccounts, loading, error, fetchInvestorBankAccounts, createInvestorBankAccount, updateInvestorBankAccount, deleteInvestorBankAccount } = useInvestorBankAccounts();
   const { investors, fetchInvestors } = useInvestors();
   const { currencies, fetchCurrencies } = useCurrencies();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingBankAccount, setEditingBankAccount] = useState<InvestorBankAccount | null>(null);
 
   useEffect(() => {
@@ -25,6 +28,12 @@ export default function InvestorBankAccountsForm() {
     fetchInvestors();
     fetchCurrencies();
   }, []);
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedBankAccount = investorBankAccounts.find((item) => String(item.id) === formRoute.editId);
+    if (matchedBankAccount) setEditingBankAccount(matchedBankAccount);
+  }, [formRoute.editId, investorBankAccounts]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Delete this bank account?")) {
@@ -34,12 +43,12 @@ export default function InvestorBankAccountsForm() {
 
   const handleEdit = (item: InvestorBankAccount) => {
     setEditingBankAccount(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleFormVisibility = (isOpen: boolean) => {
-    setForm(isOpen);
-    if (!isOpen) setEditingBankAccount(null);
+    formRoute.setOpen(isOpen);
+    setEditingBankAccount(null);
   };
 
   return (
@@ -186,14 +195,6 @@ function Form({ params, editingBankAccount, onCreate, onUpdate, options }: Exten
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

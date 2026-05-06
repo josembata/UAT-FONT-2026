@@ -6,6 +6,8 @@ import useInvestmentInstruments, { type InvestmentInstrument, type SaveInvestmen
 import useInvestmentAssetClasses, { type InvestmentAssetClass } from "../../../hooks/transactions/useInvestmentAssetClasses";
 import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -58,7 +60,7 @@ const settlementRuleOptions = ["T_PLUS_0", "T_PLUS_1", "T_PLUS_2", "T_PLUS_3", "
 export default function InvestmentInstrumentsForm() {
   const { instruments, loading, error, fetchInstruments, saveInstrument, deleteInstrument } = useInvestmentInstruments();
   const { assetClasses, loading: assetClassesLoading, fetchAssetClasses } = useInvestmentAssetClasses();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingInstrument, setEditingInstrument] = useState<InvestmentInstrument | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [assetClassFilter, setAssetClassFilter] = useState("all");
@@ -89,6 +91,12 @@ export default function InvestmentInstrumentsForm() {
     await deleteInstrument(id);
   };
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedInstrument = instruments.find((item) => String(item.id) === formRoute.editId);
+    if (matchedInstrument) setEditingInstrument(matchedInstrument);
+  }, [formRoute.editId, instruments]);
+
   return (
     <div style={{ position: "relative" }}>
       <InstrumentTable
@@ -104,16 +112,16 @@ export default function InvestmentInstrumentsForm() {
         assetClassesLoading={assetClassesLoading}
         onCreate={() => {
           setEditingInstrument(null);
-          setForm(true);
+          formRoute.openCreate();
         }}
         onEdit={(instrument) => {
           setEditingInstrument(instrument);
-          setForm(true);
+          formRoute.openEdit(instrument.id);
         }}
         onDelete={(id) => void handleDelete(id)}
       />
       <InstrumentModal
-        params={{ form, setForm }}
+        params={{ form: formRoute.isOpen, setForm: (isOpen) => { formRoute.setOpen(isOpen); if (!isOpen) setEditingInstrument(null); } }}
         editingInstrument={editingInstrument}
         clearEditing={() => setEditingInstrument(null)}
         assetClasses={formAssetClasses}
@@ -349,14 +357,6 @@ function InstrumentModal({
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) closeForm(); }}>

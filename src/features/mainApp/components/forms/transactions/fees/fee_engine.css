@@ -810,3 +810,28 @@
     align-items: stretch;
   }
 }
+
+@media (max-width: 560px) {
+  .fee-engine-page {
+    padding: 12px;
+  }
+
+  .fee-engine-hero,
+  .fee-engine-surface,
+  .fee-engine-modal-body,
+  .fee-engine-modal-head,
+  .fee-engine-modal-actions {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .fee-engine-hero {
+    border-radius: 20px;
+  }
+
+  .fee-engine-card,
+  .fee-engine-surface,
+  .fee-engine-modal {
+    border-radius: 18px;
+  }
+}

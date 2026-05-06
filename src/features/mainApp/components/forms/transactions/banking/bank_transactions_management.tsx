@@ -8,7 +8,9 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 import "../../table.css";
+import { CreateButton } from "../../shared/CreateButton";
 import { DataTable, SearchInput, StatsPill, type Column } from "../../shared/DataTable";
+import { useRouteDrivenForm } from "../../shared/useRouteDrivenForm";
 import useFundBankAccounts, { type FundBankAccount } from "../../../../hooks/funds/useFundBankAccounts";
 import useBankTransactions, {
   type BankAccountSummary,
@@ -56,6 +58,7 @@ const defaultFormState: FormState = {
 
 export default function BankTransactionManagement() {
   const [searchParams] = useSearchParams();
+  const formRoute = useRouteDrivenForm();
   const { accounts, fetchAccounts } = useFundBankAccounts();
   const {
     transactions,
@@ -83,7 +86,6 @@ export default function BankTransactionManagement() {
     fetchReversedPaymentAudit,
   } = useBankTransactions();
 
-  const [formOpen, setFormOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<BankTransaction | null>(null);
   const [filterAccountId, setFilterAccountId] = useState("all");
   const [filterType, setFilterType] = useState<"all" | BankTransactionType>("all");
@@ -132,6 +134,12 @@ export default function BankTransactionManagement() {
       setReportFundId(requestedFundId);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedTransaction = transactions.find((item) => String(item.id) === formRoute.editId);
+    if (matchedTransaction) setEditingTransaction(matchedTransaction);
+  }, [formRoute.editId, transactions]);
 
   const refreshTransactionsAndSummaries = async (accountId = filterAccountId) => {
     await Promise.allSettled([
@@ -380,7 +388,7 @@ export default function BankTransactionManagement() {
 
     await Promise.allSettled([refreshTransactionsAndSummaries(), refreshActiveView()]);
     setEditingTransaction(null);
-    setFormOpen(false);
+    formRoute.close();
     setNotice("Bank transaction saved successfully.");
   };
 
@@ -420,31 +428,46 @@ export default function BankTransactionManagement() {
     setNotice(`${response.matchedCount} transaction(s) matched automatically against subscriptions or redemption payments.`);
   };
 
+  const handleOpenCreate = () => {
+    setEditingTransaction(null);
+    formRoute.openCreate();
+  };
+
+  const handleOpenEdit = (transaction: BankTransaction) => {
+    setEditingTransaction(transaction);
+    formRoute.openEdit(transaction.id);
+  };
+
+  const handleCloseForm = () => {
+    formRoute.close();
+    setEditingTransaction(null);
+  };
+
   return (
     <div style={{ position: "relative" }}>
-      <div className="inv-table-wrap" style={{ padding: 16 }}>
+      <div className="inv-table-wrap inv-route-form-hidden inv-mobile-panel" style={{ padding: 16 }}>
         <div className="inv-toolbar">
           <div className="inv-toolbar-left">
             <div className="inv-toolbar-title">Bank Reconciliation and Cash Management</div>
             <div className="inv-toolbar-sub">Cashbook, reconciliation, aging, and released transaction controls</div>
           </div>
-          <div className="inv-toolbar-right" style={{ gap: "10px", flexWrap: "wrap" }}>
+          <div className="inv-toolbar-right inv-mobile-toolbar-actions" style={{ gap: "10px", flexWrap: "wrap" }}>
             <StatsPill><ImStatsBars style={{ fontSize: "13px" }} />{filteredTransactions.length} of {transactions.length} Transactions</StatsPill>
-            <button type="button" onClick={() => { setEditingTransaction(null); setFormOpen(true); }} className="submit-btn"><FaPlus style={{ marginRight: "8px" }} />New Bank Transaction</button>
+            <CreateButton onClick={handleOpenCreate}><FaPlus style={{ marginRight: "8px" }} />New Bank Transaction</CreateButton>
             <button type="button" onClick={() => void handleAutoMatch(filterAccountId !== "all" ? Number(filterAccountId) : undefined)} className="submit-btn" style={{ backgroundColor: "#0f766e" }} disabled={loading}><FaMagic style={{ marginRight: "8px" }} />Auto Match</button>
             <button type="button" className="submit-btn" style={{ backgroundColor: "#64748b" }} onClick={() => void Promise.allSettled([refreshTransactionsAndSummaries(), refreshActiveView()])} disabled={loading}>{loading ? "Refreshing..." : "Refresh"}</button>
             <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search transactions..." />
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 5px" }}>
+        <div className="inv-mobile-summary-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 5px" }}>
           <SummaryCard label="Deposits" value={formatCurrency(totals.deposits, selectedAccountSummary?.currencyCode)} color="#16a34a" />
           <SummaryCard label="Withdrawals" value={formatCurrency(totals.withdrawals, selectedAccountSummary?.currencyCode)} color="#dc2626" />
           <SummaryCard label="Net Cash Flow" value={formatCurrency(totals.deposits - totals.withdrawals, selectedAccountSummary?.currencyCode)} color="#2563eb" />
           <SummaryCard label="Unreconciled" value={String(totals.unreconciled)} color="#d97706" />
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "15px", marginBottom: "20px" }}>
+        <div className="inv-mobile-card-grid inv-mobile-account-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "15px", marginBottom: "20px" }}>
           {accountSummaries.map((summary) => (
             <AccountCard
               key={summary.fundBankAccountId}
@@ -462,7 +485,7 @@ export default function BankTransactionManagement() {
           )}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "18px" }}>
+        <div className="inv-mobile-filter-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "18px" }}>
           <div>
             <label className="label">Bank Account</label>
             <select className="select dbColor" value={filterAccountId} onChange={(event) => setFilterAccountId(event.target.value)}>
@@ -495,15 +518,15 @@ export default function BankTransactionManagement() {
               ))}
             </select>
           </div>
-          <div style={{ display: "flex", alignItems: "end" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#475569", fontSize: "13px" }}>
+          <div className="inv-mobile-filter-note-wrap" style={{ display: "flex", alignItems: "end" }}>
+            <div className="inv-mobile-filter-note" style={{ display: "flex", alignItems: "center", gap: "8px", color: "#475569", fontSize: "13px" }}>
               <FaFilter />
               <span>{selectedAccountSummary ? `${selectedAccountSummary.fundName || "Fund"} | ${selectedAccountSummary.bankName}` : reportFundId !== "all" ? `Filtered to fund ${reportFundId}` : "Viewing all fund bank accounts"}</span>
             </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "18px" }}>
+        <div className="inv-mobile-tab-row" style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "18px" }}>
           <ViewTabButton active={activeView === "transactions"} label="Transactions" onClick={() => setActiveView("transactions")} />
           <ViewTabButton active={activeView === "aging"} label="Unreconciled Aging" onClick={() => setActiveView("aging")} />
           <ViewTabButton active={activeView === "cash-position"} label="Daily Cash Position" onClick={() => setActiveView("cash-position")} />
@@ -513,7 +536,7 @@ export default function BankTransactionManagement() {
         </div>
 
         {activeView !== "transactions" && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "18px" }}>
+          <div className="inv-mobile-filter-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "18px" }}>
             {activeView === "aging" ? (
               <div>
                 <label className="label">As Of Date</label>
@@ -531,8 +554,8 @@ export default function BankTransactionManagement() {
                 </div>
               </>
             )}
-            <div style={{ display: "flex", alignItems: "end" }}>
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <div className="inv-mobile-filter-note-wrap" style={{ display: "flex", alignItems: "end" }}>
+              <div className="inv-mobile-report-actions" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                 <button type="button" className="submit-btn" style={{ width: "auto", padding: "10px 16px" }} onClick={() => void refreshActiveView()} disabled={loading}>Refresh View</button>
                 <button type="button" className="submit" style={{ width: "auto", padding: "10px 16px" }} onClick={handleCsvExport} disabled={loading || !activeExportDataset || activeExportDataset.rows.length === 0}><FaFileCsv style={{ marginRight: "8px" }} />CSV</button>
                 <button type="button" className="submit" style={{ width: "auto", padding: "10px 16px" }} onClick={handlePdfExport} disabled={loading || !activeExportDataset || activeExportDataset.rows.length === 0}><FaFilePdf style={{ marginRight: "8px" }} />PDF</button>
@@ -545,13 +568,10 @@ export default function BankTransactionManagement() {
         {error && <div style={{ marginBottom: "12px", color: "#b91c1c", backgroundColor: "#fee2e2", border: "1px solid #fecaca", borderRadius: "8px", padding: "8px 10px" }}>{error}</div>}
 
         {activeView === "transactions" && (
-          <div className="inv-table-wrap" style={{ overflowX: "auto" }}>
+          <div className="inv-table-wrap inv-mobile-table-frame" style={{ overflowX: "auto" }}>
             <TransactionTable
             rows={filteredTransactions}
-            onEdit={(transaction) => {
-              setEditingTransaction(transaction);
-              setFormOpen(true);
-            }}
+            onEdit={handleOpenEdit}
             onDelete={(transactionId) => void handleDelete(transactionId)}
             onReconcile={(transactionId) => void handleReconcile(transactionId)}
             onUnreconcile={(transactionId) => void handleUnreconcile(transactionId)}
@@ -559,19 +579,16 @@ export default function BankTransactionManagement() {
           </div>
         )}
 
-        {activeView === "aging" && <div className="inv-table-wrap" style={{ overflowX: "auto" }}><UnreconciledAgingTable rows={unreconciledAgingRows} /></div>}
-        {activeView === "cash-position" && <div className="inv-table-wrap" style={{ overflowX: "auto" }}><DailyCashPositionTable rows={dailyCashPositionRows} /></div>}
-        {activeView === "history" && <div className="inv-table-wrap" style={{ overflowX: "auto" }}><ReconciliationHistoryTable rows={reconciliationHistoryRows} /></div>}
-        {activeView === "released-transactions" && <div className="inv-table-wrap" style={{ overflowX: "auto" }}><ReleasedTransactionAuditTable rows={releasedTransactionAuditRows} /></div>}
-        {activeView === "payment-reversals" && <div className="inv-table-wrap" style={{ overflowX: "auto" }}><ReversedPaymentAuditTable rows={reversedPaymentAuditRows} /></div>}
+        {activeView === "aging" && <div className="inv-table-wrap inv-mobile-table-frame" style={{ overflowX: "auto" }}><UnreconciledAgingTable rows={unreconciledAgingRows} /></div>}
+        {activeView === "cash-position" && <div className="inv-table-wrap inv-mobile-table-frame" style={{ overflowX: "auto" }}><DailyCashPositionTable rows={dailyCashPositionRows} /></div>}
+        {activeView === "history" && <div className="inv-table-wrap inv-mobile-table-frame" style={{ overflowX: "auto" }}><ReconciliationHistoryTable rows={reconciliationHistoryRows} /></div>}
+        {activeView === "released-transactions" && <div className="inv-table-wrap inv-mobile-table-frame" style={{ overflowX: "auto" }}><ReleasedTransactionAuditTable rows={releasedTransactionAuditRows} /></div>}
+        {activeView === "payment-reversals" && <div className="inv-table-wrap inv-mobile-table-frame" style={{ overflowX: "auto" }}><ReversedPaymentAuditTable rows={reversedPaymentAuditRows} /></div>}
       </div>
 
       <TransactionForm
-        open={formOpen}
-        onClose={() => {
-          setFormOpen(false);
-          setEditingTransaction(null);
-        }}
+        open={formRoute.isOpen}
+        onClose={handleCloseForm}
         accounts={accounts}
         onSave={handleSave}
         editingTransaction={editingTransaction}
@@ -617,6 +634,7 @@ function AccountCard({
 }) {
   return (
     <div
+      className="inv-mobile-account-card"
       style={{
         backgroundColor: "#f8fafc",
         padding: "15px",
@@ -626,7 +644,7 @@ function AccountCard({
       }}
       onClick={onSelect}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "12px" }}>
+      <div className="inv-mobile-account-card-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "12px" }}>
         <div>
           <div style={{ fontWeight: 700, color: "#0f172a", display: "flex", gap: "8px", alignItems: "center" }}><FaUniversity />{summary.accountName}</div>
           <div style={{ fontSize: "12px", color: "#475569", marginTop: "4px" }}>{summary.bankName}</div>
@@ -636,16 +654,16 @@ function AccountCard({
         <span className={summary.active ? "is-active" : "is-deactive"}>{summary.active ? "Active" : "Inactive"}</span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
+      <div className="inv-mobile-mini-metrics" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
         <MiniMetric label="Current Balance" value={formatCurrency(summary.currentBalance, summary.currencyCode)} />
         <MiniMetric label="Reconciled Balance" value={formatCurrency(summary.reconciledBalance, summary.currencyCode)} />
         <MiniMetric label="Transactions" value={String(summary.transactionCount)} />
         <MiniMetric label="Unreconciled" value={String(summary.unreconciledCount)} />
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "8px" }}>
-        <div style={{ fontSize: "12px", color: "#64748b" }}>{summary.lastReconciledDate ? `Last Reconciled: ${formatDate(summary.lastReconciledDate)}` : "Never Reconciled"}</div>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+      <div className="inv-mobile-account-card-foot" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "8px" }}>
+        <div className="inv-mobile-account-card-meta" style={{ fontSize: "12px", color: "#64748b" }}>{summary.lastReconciledDate ? `Last Reconciled: ${formatDate(summary.lastReconciledDate)}` : "Never Reconciled"}</div>
+        <div className="inv-mobile-account-card-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button type="button" className="submit" style={{ width: "auto", padding: "6px 12px", backgroundColor: "#0f766e" }} onClick={(event) => { event.stopPropagation(); onAutoMatch(); }}>
             <FaMagic style={{ marginRight: "6px" }} />Auto Match
           </button>

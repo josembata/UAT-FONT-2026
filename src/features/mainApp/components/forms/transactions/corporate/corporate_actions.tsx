@@ -159,13 +159,13 @@ export default function CorporateActionsForm() {
   };
 
   return (
-    <div className="inv-table-wrap" style={{ display: "grid", gap: 20, padding: 16 }}>
+    <div className="inv-table-wrap inv-mobile-workspace" style={{ display: "grid", gap: 20, padding: 16 }}>
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Corporate Actions Desk</div>
           <div className="inv-toolbar-sub">Capture, apply, and settle lifecycle events</div>
         </div>
-        <div className="inv-toolbar-right" style={{ gap: 12 }}>
+        <div className="inv-toolbar-right inv-mobile-toolbar-actions" style={{ gap: 12 }}>
           <StatsPill><FaCoins />{metrics.eventsThisFund} Events</StatsPill>
           <select className="select dbColor" value={selectedFundId} onChange={(event) => setSelectedFundId(event.target.value)} style={{ width: 280 }}>
             {funds.map((fund) => (
@@ -178,7 +178,7 @@ export default function CorporateActionsForm() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
+      <div className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
         <MetricCard title="Open Actions" value={String(metrics.pending)} note="Draft and awaiting settlement" icon={<FaBalanceScale />} />
         <MetricCard title="Settlement Queue" value={String(metrics.settlementQueue)} note="Applied events still receivable" icon={<FaRegCalendarAlt />} />
         <MetricCard title="Event Register" value={String(metrics.eventsThisFund)} note="Total lifecycle events for the fund" icon={<FaCoins />} />
@@ -187,10 +187,10 @@ export default function CorporateActionsForm() {
       {error ? <div style={bannerStyle("#fef2f2", "#b91c1c")}>{error}</div> : null}
       {statusMessage ? <div style={bannerStyle("#eff6ff", "#1d4ed8")}>{statusMessage}</div> : null}
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(340px, 1fr) minmax(460px, 1.35fr)", gap: 20, alignItems: "start" }}>
+      <div className="inv-mobile-two-pane" style={{ display: "grid", gridTemplateColumns: "minmax(340px, 1fr) minmax(460px, 1.35fr)", gap: 20, alignItems: "start" }}>
         <section style={panelStyle}>
           <PanelHeader title="Event Capture" icon={<FaSyncAlt />} />
-          <div style={formGridStyle}>
+          <div className="inv-mobile-form-grid-two" style={formGridStyle}>
             <label>
               Instrument
               <select className="input" value={form.instrumentId} onChange={(event) => setForm((current) => ({ ...current, instrumentId: event.target.value }))}>
@@ -271,7 +271,7 @@ export default function CorporateActionsForm() {
                   </div>
                   <span style={{ ...pillStyle, backgroundColor: `${statusColors[action.status]}15`, color: statusColors[action.status] }}>{action.status}</span>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 12 }}>
+                <div className="inv-mobile-compact-grid inv-mobile-card-stats" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 12 }}>
                   <DataPoint label="Effective" value={action.effectiveDate} />
                   <DataPoint label="Cash" value={moneyFormatter.format(Number(action.cashAmount || 0))} />
                   <DataPoint label="Lifecycle" value={action.resultingLifecycleStatus ? formatLabel(action.resultingLifecycleStatus) : "Active"} />
@@ -289,13 +289,13 @@ export default function CorporateActionsForm() {
             <span style={{ ...pillStyle, backgroundColor: `${statusColors[selectedAction.status]}15`, color: statusColors[selectedAction.status] }}>{selectedAction.status}</span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 20 }}>
+          <div className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 20 }}>
             <MetricCard title="Quantity Before" value={formatNumber(selectedAction.quantityBefore ?? 0, 4)} note="Snapshot quantity before processing" icon={<FaCoins />} />
             <MetricCard title="Quantity After" value={formatNumber(selectedAction.quantityAfter ?? 0, 4)} note="Result after applying the event" icon={<FaBalanceScale />} />
             <MetricCard title="Cash Impact" value={moneyFormatter.format(Number(selectedAction.cashAmount || 0))} note="Cash or receivable amount" icon={<FaRegCalendarAlt />} />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+          <div className="inv-mobile-detail-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
             <WorkflowPanel title="Apply Event" accent="#2563eb" disabled={selectedAction.status !== "DRAFT"}>
               <p style={helperTextStyle}>Apply the event to the fund portfolio snapshot on the effective date. Quantity, price, receivable, and cash positions update automatically.</p>
               <button className="submit-btn" disabled={loading || selectedAction.status !== "DRAFT"} onClick={() => void handleApply().catch(() => undefined)}>Apply Action</button>
@@ -315,7 +315,7 @@ export default function CorporateActionsForm() {
             </WorkflowPanel>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 20 }}>
+          <div className="inv-mobile-detail-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 20 }}>
             <DataPoint label="Instrument" value={`${selectedAction.instrument?.instrumentCode || ""} ${selectedAction.instrument?.instrumentName || ""}`.trim() || "-"} />
             <DataPoint label="Application Journal" value={selectedAction.applicationJournalReference || "-"} />
             <DataPoint label="Settlement Journal" value={selectedAction.settlementJournalReference || "-"} />

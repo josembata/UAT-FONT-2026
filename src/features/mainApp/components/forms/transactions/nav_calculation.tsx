@@ -21,6 +21,8 @@ import useNavPrices, {
   type NavPrice,
 } from "../../../hooks/transactions/useNavPrices";
 import { DataTable, Badge, type Column } from "../DataTable";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 type NavCalculationFormState = {
   fundId: string;
@@ -169,6 +171,7 @@ function DetailItem({ label, value }: { label: string; value: React.ReactNode })
 
 export default function NavCalculation() {
   const { funds, fetchFunds } = useFunds();
+  const formRoute = useRouteDrivenForm();
   const {
     navPrices,
     loading,
@@ -193,7 +196,6 @@ export default function NavCalculation() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [formState, setFormState] = useState<NavCalculationFormState>(defaultFormState);
   const [selectedNav, setSelectedNav] = useState<NavPrice | null>(null);
@@ -289,7 +291,7 @@ export default function NavCalculation() {
     };
     const created = await calculateNavPrice(payload);
     setNotice(`NAV control pack ${created.packReference} calculated`);
-    setFormOpen(false);
+    formRoute.close();
     setFormState(defaultFormState);
     await openDetail(created.id);
   };
@@ -451,80 +453,81 @@ export default function NavCalculation() {
   return (
     <div className="nav-pack-page">
       <div className="nav-pack-layout">
-        <section className="nav-pack-hero">
-          <div className="nav-pack-hero-grid">
-            <div>
-              <div className="nav-pack-kicker">
-                <FiLayers />
-                 NAV Control Pack
+        <div className={formRoute.isOpen ? "inv-route-form-hidden" : ""}>
+          <section className="nav-pack-hero">
+            <div className="nav-pack-hero-grid">
+              <div>
+                <div className="nav-pack-kicker">
+                  <FiLayers />
+                   NAV Control Pack
+                </div>
+                <h1 className="nav-pack-title">A cleaner control room for governed valuation, approval, and publication.</h1>
+                <p className="nav-pack-copy">
+                  Drive maker-checker NAV operations with a sharper register, clearer exceptions, and a more executive view of valuation
+                  readiness across funds and dealing dates.
+                </p>
+                <div className="nav-pack-inline">
+                  <span className={pillClass("PUBLISHED")}>{summary.published} published</span>
+                  <span className={pillClass("FROZEN")}>{summary.frozen} frozen</span>
+                  <span className={pillClass("EXCEPTION")}>{summary.staleExceptions} stale exceptions</span>
+                </div>
               </div>
-              <h1 className="nav-pack-title">A cleaner control room for governed valuation, approval, and publication.</h1>
-              <p className="nav-pack-copy">
-                Drive maker-checker NAV operations with a sharper register, clearer exceptions, and a more executive view of valuation
-                readiness across funds and dealing dates.
-              </p>
-              <div className="nav-pack-inline">
-                <span className={pillClass("PUBLISHED")}>{summary.published} published</span>
-                <span className={pillClass("FROZEN")}>{summary.frozen} frozen</span>
-                <span className={pillClass("EXCEPTION")}>{summary.staleExceptions} stale exceptions</span>
-              </div>
+
+              <aside className="nav-pack-hero-panel">
+                <div className="nav-pack-panel-title">Control Window</div>
+                <div className="nav-pack-head-actions">
+                  <div className="nav-pack-filter" style={{ flex: "1 1 220px" }}>
+                    <label>Fund</label>
+                    <select className="nav-pack-select" value={fundFilter} onChange={(event) => setFundFilter(event.target.value)}>
+                      <option value="all">All funds</option>
+                      {funds.map((fund) => (
+                        <option key={fund.id} value={fund.id}>{fund.fundCode} - {fund.fundName}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="nav-pack-filter" style={{ flex: "1 1 220px" }}>
+                    <label>Status</label>
+                    <select className="nav-pack-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                      <option value="all">All statuses</option>
+                      <option value="DRAFT">Draft</option>
+                      <option value="PENDING_APPROVAL">Pending approval</option>
+                      <option value="PARTIALLY_APPROVED">Partially approved</option>
+                      <option value="APPROVED">Approved</option>
+                      <option value="REJECTED">Rejected</option>
+                      <option value="PUBLISHED">Published</option>
+                      <option value="FROZEN">Frozen</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="nav-pack-actions">
+                  <button type="button" className="nav-pack-button nav-pack-button--secondary" onClick={() => void handleRefresh()} disabled={loading}>
+                    <FiRefreshCw />
+                    Refresh
+                  </button>
+                  <button type="button" className="nav-pack-button nav-pack-button--primary" onClick={() => formRoute.openCreate()}>
+                    <FaPlus />
+                    New NAV Pack
+                  </button>
+                </div>
+                <div className="nav-pack-callout !text-white">
+                  Use the status filter to separate draft packs from published or frozen ones. Signoff remains visible as a separate control even after publication.
+                </div>
+              </aside>
             </div>
+          </section>
 
-            <aside className="nav-pack-hero-panel">
-              <div className="nav-pack-panel-title">Control Window</div>
-              <div className="nav-pack-head-actions">
-                <div className="nav-pack-filter" style={{ flex: "1 1 220px" }}>
-                  <label>Fund</label>
-                  <select className="nav-pack-select" value={fundFilter} onChange={(event) => setFundFilter(event.target.value)}>
-                    <option value="all">All funds</option>
-                    {funds.map((fund) => (
-                      <option key={fund.id} value={fund.id}>{fund.fundCode} - {fund.fundName}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="nav-pack-filter" style={{ flex: "1 1 220px" }}>
-                  <label>Status</label>
-                  <select className="nav-pack-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-                    <option value="all">All statuses</option>
-                    <option value="DRAFT">Draft</option>
-                    <option value="PENDING_APPROVAL">Pending approval</option>
-                    <option value="PARTIALLY_APPROVED">Partially approved</option>
-                    <option value="APPROVED">Approved</option>
-                    <option value="REJECTED">Rejected</option>
-                    <option value="PUBLISHED">Published</option>
-                    <option value="FROZEN">Frozen</option>
-                  </select>
-                </div>
-              </div>
-              <div className="nav-pack-actions">
-                <button type="button" className="nav-pack-button nav-pack-button--secondary" onClick={() => void handleRefresh()} disabled={loading}>
-                  <FiRefreshCw />
-                  Refresh
-                </button>
-                <button type="button" className="nav-pack-button nav-pack-button--primary" onClick={() => setFormOpen(true)}>
-                  <FaPlus />
-                  New NAV Pack
-                </button>
-              </div>
-              <div className="nav-pack-callout !text-white">
-                Use the status filter to separate draft packs from published or frozen ones. Signoff remains visible as a separate control even after publication.
-              </div>
-            </aside>
-          </div>
-        </section>
+          {notice ? <div className="nav-pack-notice"><FiShield /> {notice}</div> : null}
+          {error ? <div className="nav-pack-error"><RiDeleteBin5Line /> {error}</div> : null}
 
-        {notice ? <div className="nav-pack-notice"><FiShield /> {notice}</div> : null}
-        {error ? <div className="nav-pack-error"><RiDeleteBin5Line /> {error}</div> : null}
+          <section className="nav-pack-metrics">
+            <MetricCard label="Latest NAV" value={summary.latest ? formatCurrency(summary.latest.navPerUnit, 4, latestCurrency) : "-"} note={summary.latest ? `${summary.latest.packReference} on ${summary.latest.navDate}` : "No NAV pack yet"} icon={<FiActivity />} />
+            <MetricCard label="Published Packs" value={summary.published} note="Published and available for downstream use" icon={<FiUploadCloud />} />
+            <MetricCard label="Frozen Packs" value={summary.frozen} note="Operationally locked after publication" icon={<FaLock />} />
+            <MetricCard label="Stale Exceptions" value={summary.staleExceptions} note="Need override before submission" icon={<FiClock />} />
+            <MetricCard label="Signed Off" value={summary.signedOff} note="Packs with final audit signoff" icon={<FaCheckCircle />} />
+          </section>
 
-        <section className="nav-pack-metrics">
-          <MetricCard label="Latest NAV" value={summary.latest ? formatCurrency(summary.latest.navPerUnit, 4, latestCurrency) : "-"} note={summary.latest ? `${summary.latest.packReference} on ${summary.latest.navDate}` : "No NAV pack yet"} icon={<FiActivity />} />
-          <MetricCard label="Published Packs" value={summary.published} note="Published and available for downstream use" icon={<FiUploadCloud />} />
-          <MetricCard label="Frozen Packs" value={summary.frozen} note="Operationally locked after publication" icon={<FaLock />} />
-          <MetricCard label="Stale Exceptions" value={summary.staleExceptions} note="Need override before submission" icon={<FiClock />} />
-          <MetricCard label="Signed Off" value={summary.signedOff} note="Packs with final audit signoff" icon={<FaCheckCircle />} />
-        </section>
-
-        <section className="nav-pack-body-grid">
+          <section className="nav-pack-body-grid">
           <div className="nav-pack-card">
             <div className="inv-toolbar" style={{ marginBottom: 16 }}>
               <div className="inv-toolbar-left">
@@ -548,7 +551,7 @@ export default function NavCalculation() {
             </div>
 
             {filteredRows.length === 0 ? (
-              <EmptyState title="No NAV packs in this scope" copy="Create a new control pack to start the governed NAV workflow for a fund and date." actionLabel="Create NAV Pack" onAction={() => setFormOpen(true)} />
+              <EmptyState title="No NAV packs in this scope" copy="Create a new control pack to start the governed NAV workflow for a fund and date." actionLabel="Create NAV Pack" onAction={() => formRoute.openCreate()} />
             ) : (
               <DataTable
                 data={filteredRows}
@@ -607,70 +610,70 @@ export default function NavCalculation() {
               )}
             </div>
           </div>
-        </section>
+          </section>
+        </div>
 
-        {formOpen ? (
-          <div className="nav-pack-modal-shell">
-            <div className="nav-pack-overlay-dismiss" onClick={() => setFormOpen(false)}><Overlay /></div>
-            <section className="nav-pack-modal-panel">
-              <div className="nav-pack-modal-content">
-                <div className="nav-pack-modal-head">
+        {formRoute.isOpen ? (
+          <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={(event) => { if (event.target === event.currentTarget) formRoute.close(); }}>
+            <div className="inv-modal" style={{ maxWidth: 980 }} onClick={(event) => event.stopPropagation()}>
+              <div className="inv-modal-header">
+                <div className="inv-modal-header-left">
                   <div>
-                    <h3 className="nav-pack-modal-title">Create NAV Control Pack</h3>
-                    <p className="nav-pack-modal-copy">Calculate the draft NAV pack, capture valuation source metadata, include fee accruals, and define the control thresholds up front.</p>
+                    <h3 className="inv-modal-title">Create NAV Control Pack</h3>
+                    <p className="inv-modal-subtitle">Calculate the draft NAV pack, capture valuation source metadata, include fee accruals, and define the control thresholds up front.</p>
                   </div>
                 </div>
-
-                <div className="nav-pack-fieldset">
-                  <div className="nav-pack-fieldset-title">Calculation Inputs</div>
-                  <div className="nav-pack-form-grid">
-                    <label className="nav-pack-field">
-                      <span>Fund</span>
-                      <select className="nav-pack-select" value={formState.fundId} onChange={(event) => setFormState((current) => ({ ...current, fundId: event.target.value }))}>
+                <button type="button" className="inv-modal-close" onClick={() => formRoute.close()} aria-label="Close">x</button>
+              </div>
+              <div className="inv-modal-body">
+                <div className="inv-form-section">
+                  <div className="inv-form-section-title"><span className="inv-form-section-title-text">Calculation Inputs</span><div className="inv-form-section-line" /></div>
+                  <div className="inv-form-grid">
+                    <F label="Fund" req>
+                      <select className="inv-select" value={formState.fundId} onChange={(event) => setFormState((current) => ({ ...current, fundId: event.target.value }))}>
                         <option value="">Select fund</option>
                         {funds.map((fund) => <option key={fund.id} value={fund.id}>{fund.fundCode} - {fund.fundName}</option>)}
                       </select>
-                    </label>
-                    <label className="nav-pack-field">
-                      <span>NAV Date</span>
-                      <input className="nav-pack-input" type="date" value={formState.navDate} onChange={(event) => setFormState((current) => ({ ...current, navDate: event.target.value }))} />
-                    </label>
-                    <label className="nav-pack-field">
-                      <span>Stale Threshold Days</span>
-                      <input className="nav-pack-input" type="number" min="0" max="30" value={formState.stalePriceThresholdDays} onChange={(event) => setFormState((current) => ({ ...current, stalePriceThresholdDays: event.target.value }))} />
-                    </label>
-                    <label className="nav-pack-field">
-                      <span>Required Approval Level</span>
-                      <input className="nav-pack-input" type="number" min="1" max="5" value={formState.requiredApprovalLevel} onChange={(event) => setFormState((current) => ({ ...current, requiredApprovalLevel: event.target.value }))} />
-                    </label>
-                    <label className="nav-pack-field">
-                      <span>Valuation Source Name</span>
-                      <input className="nav-pack-input" value={formState.valuationSourceName} onChange={(event) => setFormState((current) => ({ ...current, valuationSourceName: event.target.value }))} />
-                    </label>
-                    <label className="nav-pack-field">
-                      <span>Valuation Source Reference</span>
-                      <input className="nav-pack-input" value={formState.valuationSourceReference} onChange={(event) => setFormState((current) => ({ ...current, valuationSourceReference: event.target.value }))} />
-                    </label>
-                    <label className="nav-pack-field nav-pack-span-2">
-                      <span>Notes</span>
-                      <textarea className="nav-pack-textarea" value={formState.notes} onChange={(event) => setFormState((current) => ({ ...current, notes: event.target.value }))} />
-                    </label>
-                    <label className="nav-pack-field nav-pack-span-2" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      <input type="checkbox" checked={formState.includeFeeAccruals} onChange={(event) => setFormState((current) => ({ ...current, includeFeeAccruals: event.target.checked }))} />
-                      <span>Include outstanding fee accruals in NAV liabilities</span>
-                    </label>
+                    </F>
+                    <F label="NAV Date" req>
+                      <input className="inv-input" type="date" value={formState.navDate} onChange={(event) => setFormState((current) => ({ ...current, navDate: event.target.value }))} />
+                    </F>
+                    <F label="Stale Threshold Days">
+                      <input className="inv-input" type="number" min="0" max="30" value={formState.stalePriceThresholdDays} onChange={(event) => setFormState((current) => ({ ...current, stalePriceThresholdDays: event.target.value }))} />
+                    </F>
+                    <F label="Required Approval Level">
+                      <input className="inv-input" type="number" min="1" max="5" value={formState.requiredApprovalLevel} onChange={(event) => setFormState((current) => ({ ...current, requiredApprovalLevel: event.target.value }))} />
+                    </F>
+                    <F label="Valuation Source Name">
+                      <input className="inv-input" value={formState.valuationSourceName} onChange={(event) => setFormState((current) => ({ ...current, valuationSourceName: event.target.value }))} />
+                    </F>
+                    <F label="Valuation Source Reference">
+                      <input className="inv-input" value={formState.valuationSourceReference} onChange={(event) => setFormState((current) => ({ ...current, valuationSourceReference: event.target.value }))} />
+                    </F>
+                    <div className="inv-form-col-span-2">
+                      <F label="Notes">
+                        <textarea className="inv-textarea" rows={4} value={formState.notes} onChange={(event) => setFormState((current) => ({ ...current, notes: event.target.value }))} />
+                      </F>
+                    </div>
+                    <div className="inv-form-col-span-2">
+                      <label className="inv-label">Controls</label>
+                      <label className="inv-stats-pill" style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-start" }}>
+                        <input type="checkbox" checked={formState.includeFeeAccruals} onChange={(event) => setFormState((current) => ({ ...current, includeFeeAccruals: event.target.checked }))} />
+                        <span>Include outstanding fee accruals in NAV liabilities</span>
+                      </label>
+                    </div>
                   </div>
                 </div>
-
-                <div className="nav-pack-modal-actions">
-                  <button type="button" className="nav-pack-button nav-pack-button--ghost" onClick={() => setFormOpen(false)}>Cancel</button>
-                  <button type="button" className="nav-pack-button nav-pack-button--primary" onClick={() => void submitCalculation()} disabled={!formState.fundId || loading}>
-                    Calculate Pack
-                  </button>
-                </div>
               </div>
-            </section>
-          </div>
+              <div className="inv-modal-footer">
+                <button type="button" className="inv-btn-cancel" onClick={() => formRoute.close()}>Cancel</button>
+                <button type="button" className="inv-btn-submit" onClick={() => void submitCalculation()} disabled={!formState.fundId || loading}>
+                  <span className="inv-btn-submit-accent">+</span>
+                  {loading ? "Calculating..." : "Calculate Pack"}
+                </button>
+              </div>
+            </div>
+          </section>
         ) : null}
 
         {detailOpen && selectedNav ? (

@@ -66,12 +66,12 @@ export default function ManagementRegulatoryReporting() {
   const scopedExpense = quickLabel ? filteredExpense.filter((row) => includes([row.fundCode, row.fundName])) : filteredExpense;
 
   return (
-    <div className="inv-table-wrap" style={{ display: "grid", gap: 18 }}>
+    <div className="inv-table-wrap inv-mobile-workspace" style={{ display: "grid", gap: 18 }}>
       <TableContainer
         title="Management and Regulatory Reporting"
         subtitle="Executive pack for AUM, exposure, liquidity, board reporting, and regulator submissions."
         stats={<StatsPill><ImStatsBars style={{ fontSize: "15px" }} /><span>{report?.overview.fundsCovered || 0} Funds in Pack</span></StatsPill>}
-        actions={<div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        actions={<div className="inv-mobile-toolbar-actions inv-mobile-filter-row" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <SearchInput value={quickSearch} onChange={setQuickSearch} placeholder="Quick filter visible sections..." />
           <select className="select dbColor" value={fundId} onChange={(event) => setFundId(event.target.value)}>
             <option value="">All Funds</option>
@@ -94,7 +94,7 @@ export default function ManagementRegulatoryReporting() {
 
       <OverviewCards report={report} />
 
-      <section style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(320px, 1fr)", gap: 16 }}>
+      <section className="inv-mobile-two-pane inv-mobile-even-grid" style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(320px, 1fr)", gap: 16 }}>
         <AumTrendSection rows={scopedAum} loading={loading} />
         <AttributionSection rows={scopedAttribution} loading={loading} />
       </section>
@@ -106,19 +106,19 @@ export default function ManagementRegulatoryReporting() {
             <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>Country exposure is derived from instrument market. Sector exposure currently uses the instrument asset-class dimension.</div>
           </div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+        <div className="inv-mobile-detail-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
           <ExposureTable title="Issuer Exposure" rows={scopedIssuer} loading={loading} />
           <ExposureTable title="Country Exposure" rows={scopedCountry} loading={loading} />
           <ExposureTable title="Sector Exposure" rows={scopedSector} loading={loading} />
         </div>
       </section>
 
-      <section style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1.1fr) minmax(320px, 1fr)", gap: 16 }}>
+      <section className="inv-mobile-two-pane" style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1.1fr) minmax(320px, 1fr)", gap: 16 }}>
         <ComplianceSection report={report} />
         <LiquiditySection report={report} />
       </section>
 
-      <section style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(320px, 1fr)", gap: 16 }}>
+      <section className="inv-mobile-two-pane inv-mobile-even-grid" style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(320px, 1fr)", gap: 16 }}>
         <ExpenseRatioSection rows={scopedExpense} />
         <BoardPackSection rows={scopedBoard} />
       </section>
@@ -139,7 +139,7 @@ function OverviewCards({ report }: { report: AdvancedManagementReportingResponse
   ];
 
   return (
-    <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
+    <section className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
       {cards.map((card, index) => (
         <article key={card.label} style={{ border: "1px solid #e2e8f0", borderRadius: 18, padding: 18, background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)" }}>
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: "#64748b" }}>{card.label}</div>
@@ -207,7 +207,7 @@ function ComplianceSection({ report }: { report: AdvancedManagementReportingResp
 
   return (
     <Panel title="Compliance Breach Report" subtitle="Open and resolved compliance events with top breached rule categories.">
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(120px, 1fr))", gap: 12, marginBottom: 14 }}>
+      <div className="inv-mobile-compact-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(120px, 1fr))", gap: 12, marginBottom: 14 }}>
         <Metric label="Open" value={String(pack?.openBreaches || 0)} />
         <Metric label="Resolved" value={String(pack?.resolvedBreaches || 0)} />
       </div>
@@ -232,7 +232,7 @@ function LiquiditySection({ report }: { report: AdvancedManagementReportingRespo
   const pack = report?.liquidityPack;
   return (
     <Panel title="Liquidity Report" subtitle="Treasury forecast coverage, closing cash, and liquidity alerts.">
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(120px, 1fr))", gap: 12, marginBottom: 14 }}>
+      <div className="inv-mobile-compact-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(120px, 1fr))", gap: 12, marginBottom: 14 }}>
         <Metric label="Current Cash" value={formatCurrency(pack?.currentCash || 0)} />
         <Metric label="Projected Close" value={formatCurrency(pack?.projectedClosingBalance || 0)} />
         <Metric label="7D Coverage" value={formatPercent(pack?.coverageRatio7Day)} />

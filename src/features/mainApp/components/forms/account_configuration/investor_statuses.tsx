@@ -1,24 +1,31 @@
 import { useEffect, useState, useMemo } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
 import useInvestorStatuses from "../../../hooks/investor_config/useInvestorStatuses";
 import type { InvestorStatus, CreateInvestorStatusDTO } from "../../../hooks/investor_config/useInvestorStatuses";
 import { api } from "../../../../../config/api";
 import { DataTable, TableContainer, SearchInput, Pagination, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
-interface DataProps { params: { rows: InvestorStatus[]; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; onDelete: (id: number) => Promise<void>; onEdit: (item: InvestorStatus) => void } }
+interface DataProps { params: { rows: InvestorStatus[]; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; onDelete: (id: number) => Promise<void>; onEdit: (item: InvestorStatus) => void; onOpenCreate: () => void } }
 
 export default function InvestorStatusesForm() {
   const { investorStatuses, loading, error, fetchInvestorStatuses, createInvestorStatus, deleteInvestorStatus, updateInvestorStatus } = useInvestorStatuses();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingItem, setEditingItem] = useState<InvestorStatus | null>(null);
   useEffect(() => { fetchInvestorStatuses(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = investorStatuses.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingItem(matched);
+  }, [formRoute.editId, investorStatuses]);
   const handleDelete = async (id: number) => { if (window.confirm("Delete this status?")) await deleteInvestorStatus(id); };
-  const handleEdit = (item: InvestorStatus) => { setEditingItem(item); setForm(true); };
-  const handleCloseForm = () => { setEditingItem(null); setForm(false); };
-  return <div style={{ position: "relative" }}><Data params={{ rows: investorStatuses, loading, error, form, setForm, onDelete: handleDelete, onEdit: handleEdit }} /><Form params={{ form, setForm }} onCreate={createInvestorStatus} editingItem={editingItem} onUpdate={updateInvestorStatus} onCloseForm={handleCloseForm} /></div>;
+  const handleEdit = (item: InvestorStatus) => { setEditingItem(item); formRoute.openEdit(item.id); };
+  const handleCloseForm = () => { setEditingItem(null); formRoute.close(); };
+  const handleOpenCreate = () => { setEditingItem(null); formRoute.openCreate(); };
+  return <div style={{ position: "relative" }}><Data params={{ rows: investorStatuses, loading, error, form: formRoute.isOpen, setForm: formRoute.setOpen, onDelete: handleDelete, onEdit: handleEdit, onOpenCreate: handleOpenCreate }} /><Form params={{ form: formRoute.isOpen, setForm: handleCloseForm }} onCreate={createInvestorStatus} editingItem={editingItem} onUpdate={updateInvestorStatus} onCloseForm={handleCloseForm} /></div>;
 }
 
 function Data({ params }: DataProps) {
@@ -61,7 +68,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="p-0">
+    <div className="p-0 inv-route-form-hidden">
       <TableContainer
         title="Investor Statuses"
         stats={
@@ -79,7 +86,7 @@ function Data({ params }: DataProps) {
               onChange={setSearchTerm}
               placeholder="Search investor statuses..."
             />
-            <CreateButton onClick={() => params.setForm(true)}>
+            <CreateButton onClick={params.onOpenCreate}>
               New Status
             </CreateButton>
           </>
@@ -117,12 +124,63 @@ function Form({ params, onCreate, editingItem, onUpdate, onCloseForm }: FormExte
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingCode, setIsGeneratingCode] = useState(false);
-  useEffect(() => { if (editingItem) { setFormData({ statusCode: editingItem.statusCode, statusName: editingItem.statusName, description: editingItem.description || "" }); } }, [editingItem]);
+  useEffect(() => {
+    if (editingItem) {
+      setFormData({ statusCode: editingItem.statusCode, statusName: editingItem.statusName, description: editingItem.description || "" });
+      setErrors({});
+      return;
+    }
+    if (params.form) {
+      setFormData({ statusCode: "", statusName: "", description: "" });
+      setErrors({});
+    }
+  }, [editingItem, params.form]);
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setFormData({ ...formData, [e.target.name]: e.target.value });
   const handleSubmit = async () => { const v: Record<string, string> = {}; if (!formData.statusCode.trim()) v.statusCode = "Code required"; if (!formData.statusName.trim()) v.statusName = "Name required"; if (Object.keys(v).length > 0) { setErrors(v); return; } setIsSubmitting(true); try { const payload = { statusCode: formData.statusCode, statusName: formData.statusName, description: formData.description || undefined }; if (editingItem && onUpdate) { await onUpdate(editingItem.id, payload); } else { await onCreate(payload); } setFormData({ statusCode: "", statusName: "", description: "" }); setErrors({}); params.setForm(false); onCloseForm?.();} catch { setErrors({ submit: "Failed to save status" }); } finally { setIsSubmitting(false); } };
   const handleGenerateCode = async () => { setIsGeneratingCode(true); try { const response = await api.post<{ value: string }>("/foundation/number-sequences/generate/INV_STATUS"); setFormData((prev) => ({ ...prev, statusCode: response.data.value || "" })); } catch { setErrors((prev) => ({ ...prev, submit: "Failed to generate code" })); } finally { setIsGeneratingCode(false); } };
-  return <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}><form className="form" onSubmit={(e) => e.preventDefault()}><h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingItem ? "Edit Investor Status" : "Add Investor Status"}</h3><div className="formRow"><label className="label">Status Code *</label><input name="statusCode" value={formData.statusCode} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.statusCode && <span className="error">{errors.statusCode}</span>}</div><div className="formRow"><button type="button" className="submit" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "Generating..." : "Generate Code"}</button></div><div className="formRow"><label className="label">Status Name *</label><input name="statusName" value={formData.statusName} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.statusName && <span className="error">{errors.statusName}</span>}</div><div className="formRow"><label className="label">Description</label><textarea name="description" value={formData.description} onChange={handleChange} className="input dbColor" rows={3} /></div>{errors.submit && <span className="error">{errors.submit}</span>}<div className="formRowSubmit"><button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "Saving..." : editingItem ? "Update Status" : "Save Status"}</button><button type="button" className="submit lColor1 cancel-button" onClick={() => { params.setForm(false); onCloseForm?.(); }} disabled={isSubmitting}>Cancel</button></div></form><div onClick={() => { params.setForm(false); onCloseForm?.(); }}><Overlay /></div></section>;
+  if (!params.form) return null;
+  return (
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { params.setForm(false); onCloseForm?.(); } }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingItem ? "Edit Investor Status" : "New Investor Status"}</div>
+              <div className="inv-modal-subtitle">Define investor standing labels used across onboarding and servicing.</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" onClick={() => { params.setForm(false); onCloseForm?.(); }}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Status Details</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <FormField label="Status Code" req error={errors.statusCode}>
+                <div className="inv-code-wrap">
+                  <input name="statusCode" value={formData.statusCode} onChange={handleChange} className={`inv-input${errors.statusCode ? " inv-input-error" : ""}`} placeholder="e.g. VERIFIED" disabled={isSubmitting || isGeneratingCode} />
+                  <button type="button" className="inv-btn-generate" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "…" : "Generate"}</button>
+                </div>
+              </FormField>
+              <FormField label="Status Name" req error={errors.statusName}>
+                <input name="statusName" value={formData.statusName} onChange={handleChange} className={`inv-input${errors.statusName ? " inv-input-error" : ""}`} placeholder="Enter investor status name" disabled={isSubmitting} />
+              </FormField>
+              <div className="inv-form-col-span-2">
+                <FormField label="Description">
+                  <textarea name="description" value={formData.description} onChange={handleChange} className="inv-textarea" placeholder="Add guidance for when this status should be used..." rows={4} disabled={isSubmitting} />
+                </FormField>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => { params.setForm(false); onCloseForm?.(); }} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? (editingItem ? "Updating..." : "Creating...") : (editingItem ? "Update Status" : "Create Status")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

@@ -3,6 +3,8 @@ import { ImStatsBars } from "react-icons/im";
 import useSystemParameters from "../../../hooks/master_setup/useSystemParameters";
 import type { SystemParameter, CreateParameterDTO } from "../../../hooks/master_setup/useSystemParameters";
 import { DataTable, Pagination, type Column } from "../DataTable";
+import { CreateButton } from "../shared/CreateButton";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -24,12 +26,18 @@ interface DataProps {
 
 export default function SystemParametersForm() {
   const { parameters, loading, error, fetchParameters, createParameter, updateParameter, deleteParameter } = useSystemParameters();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingParam, setEditingParam] = useState<SystemParameter | null>(null);
 
   useEffect(() => {
     fetchParameters();
   }, []);
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = parameters.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingParam(matched);
+  }, [formRoute.editId, parameters]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Are you sure you want to delete this parameter?")) {
@@ -43,19 +51,24 @@ export default function SystemParametersForm() {
 
   const handleOpenCreate = () => {
     setEditingParam(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleEdit = (parameter: SystemParameter) => {
     setEditingParam(parameter);
-    setForm(true);
+    formRoute.openEdit(parameter.id);
+  };
+
+  const handleCloseForm = () => {
+    setEditingParam(null);
+    formRoute.close();
   };
 
   return (
     <div style={{ position: "relative" }}>
-      <Data params={{ parameters, loading, error, form, setForm, onDelete: handleDelete, onRefresh: fetchParameters, onEdit: handleEdit, onOpenCreate: handleOpenCreate }} />
+      <Data params={{ parameters, loading, error, form: formRoute.isOpen, setForm: formRoute.setOpen, onDelete: handleDelete, onRefresh: fetchParameters, onEdit: handleEdit, onOpenCreate: handleOpenCreate }} />
       <Form
-        params={{ form, setForm }}
+        params={{ form: formRoute.isOpen, setForm: handleCloseForm }}
         onSave={async (dto) => {
           if (editingParam?.id) {
             return updateParameter(editingParam.id, dto);
@@ -114,7 +127,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">System Parameters</div>
@@ -131,10 +144,7 @@ function Data({ params }: DataProps) {
           <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
             <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
           </button>
-          <button type="button" className="inv-btn-create" onClick={params.onOpenCreate}>
-            <span className="inv-btn-create-icon">+</span>
-            New Parameter
-          </button>
+          <CreateButton onClick={params.onOpenCreate}>New Parameter</CreateButton>
         </div>
       </div>
       <DataTable

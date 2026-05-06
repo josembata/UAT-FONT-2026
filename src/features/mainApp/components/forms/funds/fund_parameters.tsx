@@ -5,6 +5,8 @@ import { ImStatsBars } from "react-icons/im";
 import useFundParameters from "../../../hooks/funds/useFundParameters";
 import type { FundParameter, CreateFundParameterDTO } from "../../../hooks/funds/useFundParameters";
 import useFunds from "../../../hooks/funds/useFunds";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -26,7 +28,7 @@ interface DataProps {
 export default function FundParametersForm() {
   const { parameters, loading, error, fetchParameters, createParameter, deleteParameter } = useFundParameters();
   const { funds, fetchFunds } = useFunds();
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [filterFund, setFilterFund] = useState<string>("all");
 
   useEffect(() => {
@@ -42,8 +44,8 @@ export default function FundParametersForm() {
 
   return (
     <div style={{ position: "relative" }}>
-      <Data params={{ parameters, loading, error, form, setForm, onDelete: handleDelete, filterFund, setFilterFund }} />
-      <Form params={{ form, setForm }} funds={funds.map((f) => ({ id: f.id, name: f.fundName }))} onCreate={createParameter} />
+      <Data params={{ parameters, loading, error, form: formRoute.isOpen, setForm: formRoute.setOpen, onDelete: handleDelete, filterFund, setFilterFund }} />
+      <Form params={{ form: formRoute.isOpen, setForm: formRoute.setOpen }} funds={funds.map((f) => ({ id: f.id, name: f.fundName }))} onCreate={createParameter} />
     </div>
   );
 }
@@ -202,14 +204,6 @@ function Form({ params, funds, onCreate }: FormExtendedProps) {
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

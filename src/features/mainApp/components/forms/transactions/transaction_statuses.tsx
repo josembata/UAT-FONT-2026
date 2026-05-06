@@ -5,6 +5,8 @@ import type { TransactionStatus, CreateTransactionStatusDTO } from "../../../hoo
 import { api } from "../../../../../config/api";
 import { DataTable, TableContainer, SearchInput, Badge, StatsPill, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps {
@@ -21,19 +23,24 @@ const emptyForm = { statusCode: "", statusName: "", description: "", isFinal: fa
 
 export default function TransactionStatusesForm() {
   const { transactionStatuses, loading, fetchTransactionStatuses, createTransactionStatus, updateTransactionStatus, deleteTransactionStatus } = useTransactionStatuses();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingStatus, setEditingStatus] = useState<TransactionStatus | null>(null);
 
   useEffect(() => { fetchTransactionStatuses(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedStatus = transactionStatuses.find((item) => String(item.id) === formRoute.editId);
+    if (matchedStatus) setEditingStatus(matchedStatus);
+  }, [formRoute.editId, transactionStatuses]);
 
-  const handleEdit = (item: TransactionStatus) => { setEditingStatus(item); setForm(true); };
-  const handleFormVisibility = (isOpen: boolean) => { setForm(isOpen); if (!isOpen) setEditingStatus(null); };
+  const handleEdit = (item: TransactionStatus) => { setEditingStatus(item); formRoute.openEdit(item.id); };
+  const handleFormVisibility = (isOpen: boolean) => { formRoute.setOpen(isOpen); if (!isOpen) setEditingStatus(null); };
   const handleDelete = async (id: number) => { if (window.confirm("Delete this status?")) await deleteTransactionStatus(id); };
 
   return (
     <div style={{ position: "relative" }}>
       <Data params={{ rows: transactionStatuses, loading, setForm: handleFormVisibility, onEdit: handleEdit, onDelete: handleDelete }} />
-      <Form params={{ form, setForm: handleFormVisibility }} onCreate={createTransactionStatus} onUpdate={updateTransactionStatus} editingStatus={editingStatus} />
+      <Form params={{ form: formRoute.isOpen, setForm: handleFormVisibility }} onCreate={createTransactionStatus} onUpdate={updateTransactionStatus} editingStatus={editingStatus} />
     </div>
   );
 }
@@ -134,14 +141,6 @@ function Form({ params, onCreate, onUpdate, editingStatus }: FormExtendedProps) 
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

@@ -242,13 +242,13 @@ export default function IncomeDistributionsForm() {
   };
 
   return (
-    <div className="inv-table-wrap" style={{ display: "grid", gap: 20, padding: 16 }}>
+    <div className="inv-table-wrap inv-mobile-workspace" style={{ display: "grid", gap: 20, padding: 16 }}>
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Income Accruals & Distribution Desk</div>
           <div className="inv-toolbar-sub">Transactions Workflow</div>
         </div>
-        <div className="inv-toolbar-right" style={{ gap: 12 }}>
+        <div className="inv-toolbar-right inv-mobile-toolbar-actions" style={{ gap: 12 }}>
           <div className="inv-stats-pill">
             <ImStatsBars style={{ width: 13, height: 13 }} />
             <span>{distributions.length} distributions | {lines.length} lines</span>
@@ -270,7 +270,7 @@ export default function IncomeDistributionsForm() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
+      <div className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
         <MetricCard title="Gross Income Events" value={moneyFormatter.format(metrics.gross)} note="Accrued and declared income captured" icon={<FaCoins />} />
         <MetricCard title="Net Distributable" value={moneyFormatter.format(metrics.net)} note="After withholding across active distributions" icon={<FiTrendingUp />} />
         <MetricCard title="Open Work Items" value={String(metrics.pending)} note="Events not yet fully processed" icon={<FaLandmark />} />
@@ -279,7 +279,7 @@ export default function IncomeDistributionsForm() {
       {error ? <div style={bannerStyle("#fef2f2", "#b91c1c")}>{error}</div> : null}
       {statusMessage ? <div style={bannerStyle("#eff6ff", "#1d4ed8")}>{statusMessage}</div> : null}
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(460px, 1.4fr)", gap: 20, alignItems: "start" }}>
+      <div className="inv-mobile-two-pane" style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(460px, 1.4fr)", gap: 20, alignItems: "start" }}>
         <section style={panelStyle}>
           <PanelHeader title="Accrual Intake" icon={<FaCalculator />} />
           <FormGrid>
@@ -337,7 +337,7 @@ export default function IncomeDistributionsForm() {
                   </div>
                   <span style={{ ...pillStyle, backgroundColor: `${statusTone[distribution.status]}15`, color: statusTone[distribution.status] }}>{distribution.status}</span>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 12 }}>
+                <div className="inv-mobile-compact-grid inv-mobile-card-stats" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 12 }}>
                   <DataPoint label="Gross" value={moneyFormatter.format(distribution.grossAmount)} />
                   <DataPoint label="Received" value={moneyFormatter.format(distribution.receivedAmount)} />
                   <DataPoint label="Net" value={moneyFormatter.format(distribution.totalNetAmount)} />
@@ -355,14 +355,14 @@ export default function IncomeDistributionsForm() {
             <span style={{ ...pillStyle, backgroundColor: `${statusTone[selectedDistribution.status]}15`, color: statusTone[selectedDistribution.status] }}>{selectedDistribution.status}</span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 20 }}>
+          <div className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 20 }}>
             <MetricCard title="Eligible Units" value={formatNumber(selectedDistribution.totalUnitsEligible, 4)} note="Units at record date" icon={<FaCoins />} />
             <MetricCard title="Distribution / Unit" value={formatNumber(selectedDistribution.distributionPerUnit, 6)} note="Gross entitlement rate" icon={<FiTrendingUp />} />
             <MetricCard title="Withholding" value={moneyFormatter.format(selectedDistribution.totalWithholdingTax)} note="Tax to remit from the event" icon={<FaLandmark />} />
             <MetricCard title="Scope" value={selectedDistribution.shareClass?.classCode || selectedDistribution.shareClass?.className || "Fund-wide"} note="Eligible class population" icon={<FaSyncAlt />} />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginBottom: 20 }}>
+          <div className="inv-mobile-detail-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginBottom: 20 }}>
             <WorkflowPanel title="Receive Receivable" accent="#0f766e" disabled={!canReceive}>
               <label>
                 Receipt Date
@@ -409,7 +409,7 @@ export default function IncomeDistributionsForm() {
             </WorkflowPanel>
           </div>
 
-          <div style={{ overflowX: "auto" }}>
+          <div className="inv-mobile-table-frame" style={{ overflowX: "auto" }}>
             <table className="table">
               <thead>
                 <tr className="th-row">
@@ -505,7 +505,7 @@ function WorkflowPanel({ title, accent, disabled, children }: { title: string; a
 }
 
 function FormGrid({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12, marginBottom: 16 }}>{children}</div>;
+  return <div className="inv-mobile-form-grid-two" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12, marginBottom: 16 }}>{children}</div>;
 }
 
 function DataPoint({ label, value }: { label: string; value: string }) {

@@ -9,6 +9,7 @@ import type { Redemption, CreateRedemptionDTO } from "../../../hooks/transaction
 import useTransactionOptions from "../../../hooks/transactions/useTransactionOptions";
 import type { PaginationState } from "../../../shared/utils/pagination";
 import { Badge, DataTable, Pagination, type Column } from "../DataTable";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: Redemption[]; pagination: PaginationState; loading: boolean; error: string | null; query: string; setQuery: (value: string) => void; setForm: (arg: boolean) => void; form: boolean; onEdit: (item: Redemption) => void; onApprove: (id: number) => Promise<void>; onUnapprove: (id: number) => Promise<void>; onPost: (id: number) => Promise<void>; onCancel: (id: number) => Promise<void>; onReverse: (id: number, reason?: string) => Promise<void>; onReverseApprove: (id: number) => Promise<void>; onDownloadReceipt: (id: number) => Promise<void>; onDelete: (id: number) => Promise<void>; onPageChange: (page: number) => void; onPageSizeChange: (size: number) => void } }
@@ -33,7 +34,8 @@ export default function RedemptionsForm() {
   const { redemptions, loading, error, pagination, fetchRedemptions, createRedemption, updateRedemption, approveRedemption, unapproveRedemption, postRedemption, cancelRedemption, reverseRedemption, approveRedemptionReverse, downloadRedemptionReceiptPdf, deleteRedemption } = useRedemptions();
   const { fetchOptions } = useTransactionOptions();
   const [options, setOptions] = useState<{ funds: any[]; shareClasses: any[]; investorAccounts: any[]; investorBankAccounts: any[] }>({ funds: [], shareClasses: [], investorAccounts: [], investorBankAccounts: [] });
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingRedemption, setEditingRedemption] = useState<Redemption | null>(null);
   const [query, setQuery] = useState("");
 
@@ -45,6 +47,12 @@ export default function RedemptionsForm() {
     void fetchRedemptions({ paged: true, page: 0, size: pagination.size, q: query });
   }, [query]);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedRedemption = redemptions.find((item) => String(item.id) === formRoute.editId);
+    if (matchedRedemption) setEditingRedemption(matchedRedemption);
+  }, [formRoute.editId, redemptions]);
+
   const handleDelete = async (id: number) => {
     if (window.confirm("Delete this redemption?")) {
       await deleteRedemption(id);
@@ -53,14 +61,12 @@ export default function RedemptionsForm() {
 
   const handleEdit = (item: Redemption) => {
     setEditingRedemption(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleFormVisibility = (isOpen: boolean) => {
-    setForm(isOpen);
-    if (!isOpen) {
-      setEditingRedemption(null);
-    }
+    formRoute.setOpen(isOpen);
+    setEditingRedemption(null);
   };
 
   return (
@@ -136,7 +142,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Redemptions</div>

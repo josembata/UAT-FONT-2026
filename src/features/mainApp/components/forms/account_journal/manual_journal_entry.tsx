@@ -4,7 +4,10 @@ import { FaArrowRotateRight, FaRegEye, FaRegTrashCan } from "react-icons/fa6";
 import useManualJournals, { type ManualJournalEntry } from "../../../hooks/account_journal/useManualJournals";
 import useAccountingAccounts from "../../../hooks/account_journal/useAccountingAccounts";
 import useFunds from "../../../hooks/funds/useFunds";
+import { CreateButton } from "../shared/CreateButton";
 import { Badge, DataTable, type Column } from "../DataTable";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 
@@ -12,7 +15,7 @@ export default function ManualJournalEntryForm() {
   const { journals, loading, error, fetchJournals, fetchJournalById, createManualJournal, postJournal, deleteJournal } = useManualJournals();
   const { accounts, fetchAccounts } = useAccountingAccounts();
   const { funds, fetchFunds } = useFunds();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [selectedJournal, setSelectedJournal] = useState<ManualJournalEntry | null>(null);
 
@@ -24,18 +27,18 @@ export default function ManualJournalEntryForm() {
 
   return (
     <div style={{ position: "relative" }}>
-      <Data rows={journals} loading={loading} error={error} setForm={setForm} form={form} onPost={postJournal} onDelete={deleteJournal} onView={async (id) => {
+      <Data rows={journals} loading={loading} error={error} setForm={formRoute.setOpen} onPost={postJournal} onDelete={deleteJournal} onView={async (id) => {
         const details = await fetchJournalById(id);
         setSelectedJournal(details);
         setDetailsOpen(true);
       }} />
-      <Form params={{ form, setForm }} accounts={accounts} funds={funds} onCreate={createManualJournal} />
+      <Form params={{ form: formRoute.isOpen, setForm: formRoute.setOpen }} accounts={accounts} funds={funds} onCreate={createManualJournal} />
       <JournalDetailsModal open={detailsOpen} journal={selectedJournal} onClose={() => { setDetailsOpen(false); setSelectedJournal(null); }} />
     </div>
   );
 }
 
-function Data({ rows, loading, error, setForm, form, onPost, onDelete, onView }: { rows: ManualJournalEntry[]; loading: boolean; error: string | null; setForm: (arg: boolean) => void; form: boolean; onPost: (id: number) => Promise<void>; onDelete: (id: number) => Promise<void>; onView: (id: number) => Promise<void> }) {
+function Data({ rows, loading, error, setForm, onPost, onDelete, onView }: { rows: ManualJournalEntry[]; loading: boolean; error: string | null; setForm: (arg: boolean) => void; onPost: (id: number) => Promise<void>; onDelete: (id: number) => Promise<void>; onView: (id: number) => Promise<void> }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
@@ -84,7 +87,7 @@ function Data({ rows, loading, error, setForm, form, onPost, onDelete, onView }:
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Manual Journal Entries</div>
@@ -98,17 +101,17 @@ function Data({ rows, loading, error, setForm, form, onPost, onDelete, onView }:
           <div className="inv-search-wrap">
             <input type="text" className="inv-search" placeholder="Search journals..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
           </div>
-          <button type="button" onClick={() => setForm(!form)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Journal</button>
+          <CreateButton onClick={() => setForm(true)}>New Journal</CreateButton>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", padding: "0 16px 16px", flexWrap: "wrap" }}>
+      <div className="inv-mobile-filter-row" style={{ display: "flex", gap: "10px", padding: "0 16px 16px", flexWrap: "wrap" }}>
         <button onClick={() => setFilterStatus("all")} className="inv-action-btn inv-action-btn-primary">All</button>
         <button onClick={() => setFilterStatus("DRAFT")} className="inv-action-btn inv-action-btn-secondary">Draft</button>
         <button onClick={() => setFilterStatus("POSTED")} className="inv-action-btn inv-action-btn-success">Posted</button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 5px" }}>
+      <div className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "15px", marginBottom: "20px", padding: "0 5px" }}>
         <SummaryCard label={hasSingleCurrency ? `Total Debit (${singleCurrencyCode})` : "Total Debit"} value={totalDebitDisplay} color="#2563eb" />
         <SummaryCard label={hasSingleCurrency ? `Total Credit (${singleCurrencyCode})` : "Total Credit"} value={totalCreditDisplay} color="#7c3aed" />
       </div>
@@ -167,7 +170,7 @@ function JournalDetailsModal({ open, journal, onClose }: { open: boolean; journa
         <div className="inv-modal-body" style={{ maxHeight: "70vh", overflowY: "auto" }}>
         {journal ? (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "16px" }}>
+            <div className="inv-mobile-detail-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "16px" }}>
               <DetailCard label="Reference" value={journal.journalReference} />
               <DetailCard label="Date" value={journal.journalDate} />
               <DetailCard label="Status" value={journal.status} />
@@ -203,7 +206,7 @@ function JournalDetailsModal({ open, journal, onClose }: { open: boolean; journa
                 loading={false}
                 emptyMessage="No journal lines found"
               />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12, marginTop: 14 }}>
+              <div className="inv-mobile-compact-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12, marginTop: 14 }}>
                 <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Total Debit</span><strong>{formatAmount(Number(journal.totalDebit || 0), journal.fund?.baseCurrency?.currencyCode)}</strong></div>
                 <div className="inv-stats-pill" style={{ justifyContent: "space-between" }}><span>Total Credit</span><strong>{formatAmount(Number(journal.totalCredit || 0), journal.fund?.baseCurrency?.currencyCode)}</strong></div>
               </div>
@@ -271,5 +274,70 @@ function Form({ params, accounts, funds, onCreate }: FormProps & { accounts: Arr
 
   if (!params.form) return null;
 
-  return <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={() => params.setForm(false)}><div className="inv-modal" style={{ maxWidth: 1040 }} onClick={(e) => e.stopPropagation()}><div className="inv-modal-header"><div className="inv-modal-header-left"><div><h3 className="inv-modal-title">Create Manual Journal</h3><p className="inv-modal-subtitle">Capture a balanced journal entry with clean line-level accounting.</p></div></div><button type="button" className="inv-modal-close" onClick={() => params.setForm(false)} aria-label="Close">x</button></div><form onSubmit={(e) => e.preventDefault()}><div className="inv-modal-body"><div className="inv-form-section"><div className="inv-form-section-title"><span className="inv-form-section-title-text">Journal Header</span><div className="inv-form-section-line" /></div><div className="inv-form-grid"><div className="inv-field"><label className="inv-label inv-label-req">Journal Date</label><input type="date" className="inv-input" value={journalDate} onChange={(e) => setJournalDate(e.target.value)} />{errors.journalDate && <span className="inv-error-msg">{errors.journalDate}</span>}</div><div className="inv-field"><label className="inv-label">Fund</label><select className="inv-select" value={fundId} onChange={(e) => setFundId(e.target.value)}><option value="">No fund</option>{funds.map((f) => <option key={f.id} value={f.id}>{f.fundName || f.fundCode || `Fund ${f.id}`}</option>)}</select></div><div className="inv-form-col-span-2 inv-field"><label className="inv-label">Description</label><input className="inv-input" value={description} onChange={(e) => setDescription(e.target.value)} /></div></div></div><div className="inv-form-section"><div className="inv-form-section-title"><span className="inv-form-section-title-text">Journal Lines</span><div className="inv-form-section-line" /></div><div style={{ display: "grid", gap: 10 }}>{lines.map((line, index) => <div key={index} style={{ display: "grid", gridTemplateColumns: "minmax(220px, 2fr) repeat(3, minmax(0, 1fr)) auto", gap: "8px", alignItems: "center" }}><select className="inv-select" value={line.accountCode} onChange={(e) => updateLine(index, "accountCode", e.target.value)}><option value="">Select account</option>{accounts.map((a, idx) => <option key={`${a.accountCode || idx}-${idx}`} value={a.accountCode || ""}>{a.accountCode} - {a.accountName}</option>)}</select><input className="inv-input" type="number" min="0" step="0.01" value={line.debit} onChange={(e) => updateLine(index, "debit", e.target.value)} placeholder="Debit" /><input className="inv-input" type="number" min="0" step="0.01" value={line.credit} onChange={(e) => updateLine(index, "credit", e.target.value)} placeholder="Credit" /><input className="inv-input" value={line.description} onChange={(e) => updateLine(index, "description", e.target.value)} placeholder="Line description" /><button type="button" className="inv-action-btn inv-action-btn-danger" onClick={() => removeLine(index)} disabled={lines.length <= 2}>Remove</button></div>)}</div><div style={{ display: "flex", gap: 10, marginTop: 12, flexWrap: "wrap" }}><button type="button" className="inv-action-btn inv-action-btn-primary" onClick={addLine}>Add Line</button><div className="inv-stats-pill" style={{ marginLeft: "auto" }}>Debit: {totals.debit.toFixed(2)} | Credit: {totals.credit.toFixed(2)} | {Math.abs(totals.debit - totals.credit) < 0.01 ? "Balanced" : "Not Balanced"}</div></div>{errors.lines && <span className="inv-error-msg">{errors.lines}</span>}{errors.balance && <span className="inv-error-msg">{errors.balance}</span>}{errors.submit && <span className="inv-submit-error">{errors.submit}</span>}</div></div><div className="inv-modal-footer"><button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button><button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}><span className="inv-btn-submit-accent"></span>{isSubmitting ? "Saving..." : "Save Journal"}</button></div></form></div></section>;
+  return (
+    <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={() => params.setForm(false)}>
+      <div className="inv-modal" style={{ maxWidth: 1040 }} onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <h3 className="inv-modal-title">Create Manual Journal</h3>
+              <p className="inv-modal-subtitle">Capture a balanced journal entry with clean line-level accounting.</p>
+            </div>
+          </div>
+          <button type="button" className="inv-modal-close" onClick={() => params.setForm(false)} aria-label="Close">x</button>
+        </div>
+        <form onSubmit={(e) => e.preventDefault()}>
+          <div className="inv-modal-body">
+            <div className="inv-form-section">
+              <div className="inv-form-section-title"><span className="inv-form-section-title-text">Journal Header</span><div className="inv-form-section-line" /></div>
+              <div className="inv-form-grid">
+                <F label="Journal Date" req error={errors.journalDate}>
+                  <input type="date" className={`inv-input${errors.journalDate ? " inv-input-error" : ""}`} value={journalDate} onChange={(e) => setJournalDate(e.target.value)} />
+                </F>
+                <F label="Fund">
+                  <select className="inv-select" value={fundId} onChange={(e) => setFundId(e.target.value)}>
+                    <option value="">No fund</option>
+                    {funds.map((f) => <option key={f.id} value={f.id}>{f.fundName || f.fundCode || `Fund ${f.id}`}</option>)}
+                  </select>
+                </F>
+                <div className="inv-form-col-span-2">
+                  <F label="Description">
+                    <input className="inv-input" value={description} onChange={(e) => setDescription(e.target.value)} />
+                  </F>
+                </div>
+              </div>
+            </div>
+            <div className="inv-form-section">
+              <div className="inv-form-section-title"><span className="inv-form-section-title-text">Journal Lines</span><div className="inv-form-section-line" /></div>
+              <div className="inv-mobile-line-editor-list" style={{ display: "grid", gap: 10 }}>
+                {lines.map((line, index) => (
+                  <div key={index} className="inv-mobile-line-editor-row" style={{ display: "grid", gridTemplateColumns: "minmax(220px, 2fr) repeat(3, minmax(0, 1fr)) auto", gap: "8px", alignItems: "center" }}>
+                    <select className="inv-select" value={line.accountCode} onChange={(e) => updateLine(index, "accountCode", e.target.value)}>
+                      <option value="">Select account</option>
+                      {accounts.map((a, idx) => <option key={`${a.accountCode || idx}-${idx}`} value={a.accountCode || ""}>{a.accountCode} - {a.accountName}</option>)}
+                    </select>
+                    <input className="inv-input" type="number" min="0" step="0.01" value={line.debit} onChange={(e) => updateLine(index, "debit", e.target.value)} placeholder="Debit" />
+                    <input className="inv-input" type="number" min="0" step="0.01" value={line.credit} onChange={(e) => updateLine(index, "credit", e.target.value)} placeholder="Credit" />
+                    <input className="inv-input" value={line.description} onChange={(e) => updateLine(index, "description", e.target.value)} placeholder="Line description" />
+                    <button type="button" className="inv-action-btn inv-action-btn-danger inv-mobile-line-editor-remove" onClick={() => removeLine(index)} disabled={lines.length <= 2}>Remove</button>
+                  </div>
+                ))}
+              </div>
+              <div className="inv-mobile-line-editor-actions" style={{ display: "flex", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+                <button type="button" className="inv-action-btn inv-action-btn-primary" onClick={addLine}>Add Line</button>
+                <div className="inv-stats-pill inv-mobile-line-editor-balance" style={{ marginLeft: "auto" }}>Debit: {totals.debit.toFixed(2)} | Credit: {totals.credit.toFixed(2)} | {Math.abs(totals.debit - totals.credit) < 0.01 ? "Balanced" : "Not Balanced"}</div>
+              </div>
+              {errors.lines && <span className="inv-error-msg">{errors.lines}</span>}
+              {errors.balance && <span className="inv-error-msg">{errors.balance}</span>}
+              {errors.submit && <span className="inv-submit-error">{errors.submit}</span>}
+            </div>
+          </div>
+          <div className="inv-modal-footer">
+            <button className="inv-btn-cancel" type="button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+            <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}><span className="inv-btn-submit-accent"></span>{isSubmitting ? "Saving..." : "Save Journal"}</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  );
 }

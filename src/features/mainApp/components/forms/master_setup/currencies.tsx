@@ -4,6 +4,8 @@ import useCurrencies from "../../../hooks/master_setup/useCurrencies";
 import type { Currency, CreateCurrencyDTO } from "../../../hooks/master_setup/useCurrencies";
 import type { PaginationState } from "../../../shared/utils/pagination";
 import { DataTable, Pagination, Badge, type Column } from "../DataTable";
+import { CreateButton } from "../shared/CreateButton";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: {
@@ -43,7 +45,7 @@ export default function CurrenciesForm() {
     deleteCurrency 
   } = useCurrencies();
 
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "inactive">("all");
   const [query, setQuery] = useState("");
   const [editingCurrency, setEditingCurrency] = useState<Currency | null>(null);
@@ -55,6 +57,12 @@ export default function CurrenciesForm() {
   useEffect(() => {
     void fetchCurrencies({ paged: true, page: 0, size: pagination.size, q: query, status: filterStatus });
   }, [query, filterStatus]);
+
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = currencies.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingCurrency(matched);
+  }, [formRoute.editId, currencies]);
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Are you sure you want to delete this currency?")) {
@@ -72,12 +80,17 @@ export default function CurrenciesForm() {
 
   const handleOpenCreate = () => {
     setEditingCurrency(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleEdit = (currency: Currency) => {
     setEditingCurrency(currency);
-    setForm(true);
+    formRoute.openEdit(currency.id);
+  };
+
+  const handleCloseForm = () => {
+    setEditingCurrency(null);
+    formRoute.close();
   };
 
   return (
@@ -87,8 +100,8 @@ export default function CurrenciesForm() {
           currencies, 
           pagination,
           loading, 
-          form, 
-          setForm, 
+          form: formRoute.isOpen, 
+          setForm: formRoute.setOpen, 
           filterStatus, 
           setFilterStatus,
           query,
@@ -102,7 +115,7 @@ export default function CurrenciesForm() {
         }} 
       />
       <Form 
-        params={{ form, setForm }} 
+        params={{ form: formRoute.isOpen, setForm: handleCloseForm }} 
         onSave={async (data) => {
           if (editingCurrency?.id) {
             return updateCurrency(editingCurrency.id, data);
@@ -127,7 +140,7 @@ function Data({ params }: DataProps) {
 
   const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Currencies</div>
@@ -144,10 +157,7 @@ function Data({ params }: DataProps) {
           <button type="button" className="inv-action-btn inv-action-btn-secondary" onClick={() => void params.onRefresh()} disabled={params.loading}>
             <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
           </button>
-          <button type="button" className="inv-btn-create" onClick={params.onOpenCreate}>
-            <span className="inv-btn-create-icon">+</span>
-            Create Currency
-          </button>
+          <CreateButton onClick={params.onOpenCreate}>Create Currency</CreateButton>
         </div>
       </div>
       <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 18px", flexWrap: "wrap" }}>

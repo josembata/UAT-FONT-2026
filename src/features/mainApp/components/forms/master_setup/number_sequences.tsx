@@ -6,6 +6,8 @@ import useNumberSequences, {
 } from "../../../hooks/master_setup/useNumberSequences";
 import type { PaginationState } from "../../../shared/utils/pagination";
 import { DataTable, Pagination, type Column } from "../DataTable";
+import { CreateButton } from "../shared/CreateButton";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -40,7 +42,7 @@ export default function NumberSequencesForm() {
     deleteNumberSequence,
   } = useNumberSequences();
 
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingSequence, setEditingSequence] = useState<NumberSequence | null>(null);
   const [query, setQuery] = useState("");
 
@@ -52,14 +54,20 @@ export default function NumberSequencesForm() {
     void fetchNumberSequences({ paged: true, page: 0, size: pagination.size, q: query });
   }, [query]);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = sequences.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingSequence(matched);
+  }, [formRoute.editId, sequences]);
+
   const handleOpenCreate = () => {
     setEditingSequence(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleEdit = (row: NumberSequence) => {
     setEditingSequence(row);
-    setForm(true);
+    formRoute.openEdit(row.id);
   };
 
   const handleDelete = async (id: number) => {
@@ -76,7 +84,7 @@ export default function NumberSequencesForm() {
 
   const handleClose = () => {
     setEditingSequence(null);
-    setForm(false);
+    formRoute.close();
   };
 
   return (
@@ -86,8 +94,8 @@ export default function NumberSequencesForm() {
           rows: sequences,
           pagination,
           loading,
-          form,
-          setForm,
+          form: formRoute.isOpen,
+          setForm: formRoute.setOpen,
           query,
           setQuery,
           onOpenCreate: handleOpenCreate,
@@ -99,7 +107,7 @@ export default function NumberSequencesForm() {
         }}
       />
       <Form
-        params={{ form, setForm: handleClose }}
+        params={{ form: formRoute.isOpen, setForm: handleClose }}
         editingSequence={editingSequence}
         setEditingSequence={setEditingSequence}
         onSave={handleSave}
@@ -160,7 +168,7 @@ function Data({ params }: DataProps) {
   const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Number Sequences</div>
@@ -182,10 +190,7 @@ function Data({ params }: DataProps) {
           >
             <span>{params.loading ? "Refreshing..." : "Refresh"}</span>
           </button>
-          <button onClick={params.onOpenCreate} className="inv-btn-create" type="button">
-            <span className="inv-btn-create-icon">+</span>
-            Create Sequence
-          </button>
+          <CreateButton onClick={params.onOpenCreate}>Create Sequence</CreateButton>
         </div>
       </div>
 

@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { ImStatsBars } from "react-icons/im";
 import { MdEdit } from "react-icons/md";
 import useAccountingAccounts, { type AccountingAccount, type AccountingAccountType } from "../../../hooks/account_journal/useAccountingAccounts";
+import { CreateButton } from "../shared/CreateButton";
 import { Badge, DataTable, type Column } from "../DataTable";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps {
@@ -21,10 +24,15 @@ const accountTypes: AccountingAccountType[] = ["ASSET", "LIABILITY", "EQUITY", "
 
 export default function ChartOfAccount() {
   const { accounts, loading, error, fetchAccounts, createAccount, updateAccount, toggleAccountStatus } = useAccountingAccounts();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingAccount, setEditingAccount] = useState<AccountingAccount | null>(null);
 
   useEffect(() => { fetchAccounts(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedAccount = accounts.find((item) => String(item.id) === formRoute.editId);
+    if (matchedAccount) setEditingAccount(matchedAccount);
+  }, [formRoute.editId, accounts]);
 
   return (
     <div style={{ position: "relative" }}>
@@ -33,17 +41,17 @@ export default function ChartOfAccount() {
           rows: accounts,
           loading,
           error,
-          form,
-          setForm,
+          form: formRoute.isOpen,
+          setForm: formRoute.setOpen,
           onToggle: toggleAccountStatus,
           onEdit: (account) => {
             setEditingAccount(account);
-            setForm(true);
+            formRoute.openEdit(account.id);
           },
         }}
       />
       <Form
-        params={{ form, setForm }}
+        params={{ form: formRoute.isOpen, setForm: (isOpen) => { formRoute.setOpen(isOpen); if (!isOpen) setEditingAccount(null); } }}
         onCreate={createAccount}
         onUpdate={updateAccount}
         editingAccount={editingAccount}
@@ -86,7 +94,7 @@ function Data({ params }: DataProps) {
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Chart of Accounts</div>
@@ -122,10 +130,7 @@ function Data({ params }: DataProps) {
 
 function Button({ params }: FormProps) {
   return (
-    <button type="button" onClick={() => params.setForm(!params.form)} className="inv-btn-create">
-      <span className="inv-btn-create-icon">+</span>
-      New Account
-    </button>
+    <CreateButton onClick={() => params.setForm(true)}>New Account</CreateButton>
   );
 }
 
@@ -186,5 +191,45 @@ function Form({ params, onCreate, onUpdate, editingAccount, onClose }: ExtendedF
 
   if (!params.form) return null;
 
-  return <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={() => { params.setForm(false); onClose(); }}><div className="inv-modal" style={{ maxWidth: 760 }} onClick={(e) => e.stopPropagation()}><div className="inv-modal-header"><div className="inv-modal-header-left"><div><h3 className="inv-modal-title">{editingAccount ? "Edit Account" : "Create Account"}</h3><p className="inv-modal-subtitle">Maintain chart-of-account codes, names, and activation state.</p></div></div><button type="button" className="inv-modal-close" onClick={() => { params.setForm(false); onClose(); }} aria-label="Close">x</button></div><form onSubmit={(e) => e.preventDefault()}><div className="inv-modal-body"><div className="inv-form-section"><div className="inv-form-section-title"><span className="inv-form-section-title-text">Account Details</span><div className="inv-form-section-line" /></div><div className="inv-form-grid"><div className="inv-field"><label className="inv-label inv-label-req">Account Code</label><input className={`inv-input${errors.accountCode ? " inv-input-error" : ""}`} name="accountCode" value={formData.accountCode} onChange={handleChange} />{errors.accountCode && <span className="inv-error-msg">{errors.accountCode}</span>}</div><div className="inv-field"><label className="inv-label inv-label-req">Account Name</label><input className={`inv-input${errors.accountName ? " inv-input-error" : ""}`} name="accountName" value={formData.accountName} onChange={handleChange} />{errors.accountName && <span className="inv-error-msg">{errors.accountName}</span>}</div><div className="inv-field"><label className="inv-label inv-label-req">Account Type</label><select className="inv-select" name="accountType" value={formData.accountType} onChange={handleChange}>{accountTypes.map((t) => <option key={t} value={t}>{t}</option>)}</select></div><div className="inv-field"><label className="inv-label">Active</label><input type="checkbox" className="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} /></div></div></div>{errors.submit && <div className="inv-submit-error">{errors.submit}</div>}</div><div className="inv-modal-footer"><button className="inv-btn-cancel" type="button" onClick={() => { params.setForm(false); onClose(); }} disabled={isSubmitting}>Cancel</button><button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}><span className="inv-btn-submit-accent"></span>{isSubmitting ? (editingAccount ? "Updating..." : "Saving...") : (editingAccount ? "Update Account" : "Save Account")}</button></div></form></div></section>;
+  return (
+    <section className="inv-modal-backdrop" style={{ zIndex: 1200 }} onClick={() => { params.setForm(false); onClose(); }}>
+      <div className="inv-modal" style={{ maxWidth: 760 }} onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <h3 className="inv-modal-title">{editingAccount ? "Edit Account" : "Create Account"}</h3>
+              <p className="inv-modal-subtitle">Maintain chart-of-account codes, names, and activation state.</p>
+            </div>
+          </div>
+          <button type="button" className="inv-modal-close" onClick={() => { params.setForm(false); onClose(); }} aria-label="Close">x</button>
+        </div>
+        <form onSubmit={(e) => e.preventDefault()}>
+          <div className="inv-modal-body">
+            <div className="inv-form-section">
+              <div className="inv-form-section-title"><span className="inv-form-section-title-text">Account Details</span><div className="inv-form-section-line" /></div>
+              <div className="inv-form-grid">
+                <F label="Account Code" req error={errors.accountCode}>
+                  <input className={`inv-input${errors.accountCode ? " inv-input-error" : ""}`} name="accountCode" value={formData.accountCode} onChange={handleChange} />
+                </F>
+                <F label="Account Name" req error={errors.accountName}>
+                  <input className={`inv-input${errors.accountName ? " inv-input-error" : ""}`} name="accountName" value={formData.accountName} onChange={handleChange} />
+                </F>
+                <F label="Account Type" req>
+                  <select className="inv-select" name="accountType" value={formData.accountType} onChange={handleChange}>{accountTypes.map((t) => <option key={t} value={t}>{t}</option>)}</select>
+                </F>
+                <F label="Active">
+                  <input type="checkbox" className="checkbox" name="isActive" checked={formData.isActive} onChange={handleChange} />
+                </F>
+              </div>
+            </div>
+            {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+          </div>
+          <div className="inv-modal-footer">
+            <button className="inv-btn-cancel" type="button" onClick={() => { params.setForm(false); onClose(); }} disabled={isSubmitting}>Cancel</button>
+            <button className="inv-btn-submit" type="button" onClick={handleSubmit} disabled={isSubmitting}><span className="inv-btn-submit-accent"></span>{isSubmitting ? (editingAccount ? "Updating..." : "Saving...") : (editingAccount ? "Update Account" : "Save Account")}</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  );
 }

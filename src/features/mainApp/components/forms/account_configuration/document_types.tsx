@@ -1,26 +1,32 @@
 import { useEffect, useState, useMemo } from "react";
-import Overlay from "../overlay";
 import { ImStatsBars } from "react-icons/im";
 import useDocumentTypes from "../../../hooks/investor_config/useDocumentTypes";
 import type { DocumentType, CreateDocumentTypeDTO } from "../../../hooks/investor_config/useDocumentTypes";
 import { api } from "../../../../../config/api";
 import { DataTable, TableContainer, SearchInput, Pagination, Badge, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
 interface DataProps { params: { rows: DocumentType[]; loading: boolean; error: string | null; form: boolean; setForm: (arg: boolean) => void; onEdit: (item: DocumentType) => void; onDelete: (id: number) => Promise<void>; filterAppliesTo: string; setFilterAppliesTo: (v: string) => void; onOpenCreate: () => void } }
 
 export default function DocumentTypesForm() {
   const { documentTypes, loading, error, fetchDocumentTypes, createDocumentType, updateDocumentType, deleteDocumentType } = useDocumentTypes();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [editingDocType, setEditingDocType] = useState<DocumentType | null>(null);
   const [filterAppliesTo, setFilterAppliesTo] = useState("all");
   useEffect(() => { fetchDocumentTypes(); }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matched = documentTypes.find((item) => String(item.id) === formRoute.editId);
+    if (matched) setEditingDocType(matched);
+  }, [formRoute.editId, documentTypes]);
   const handleDelete = async (id: number) => { if (window.confirm("Delete this document type?")) await deleteDocumentType(id); };
-  const handleEdit = (item: DocumentType) => { setEditingDocType(item); setForm(true); };
-  const handleCloseForm = () => { setEditingDocType(null); setForm(false); };
-  const handleOpenCreate = () => { setEditingDocType(null); setForm(true); };
-  return <div style={{ position: "relative" }}><Data params={{ rows: documentTypes, loading, error, form, setForm, onEdit: handleEdit, onDelete: handleDelete, filterAppliesTo, setFilterAppliesTo, onOpenCreate: handleOpenCreate }} /><Form params={{ form, setForm: handleCloseForm }} editingDocType={editingDocType} onCreate={createDocumentType} onUpdate={updateDocumentType} /></div>;
+  const handleEdit = (item: DocumentType) => { setEditingDocType(item); formRoute.openEdit(item.id); };
+  const handleCloseForm = () => { setEditingDocType(null); formRoute.close(); };
+  const handleOpenCreate = () => { setEditingDocType(null); formRoute.openCreate(); };
+  return <div style={{ position: "relative" }}><Data params={{ rows: documentTypes, loading, error, form: formRoute.isOpen, setForm: formRoute.setOpen, onEdit: handleEdit, onDelete: handleDelete, filterAppliesTo, setFilterAppliesTo, onOpenCreate: handleOpenCreate }} /><Form params={{ form: formRoute.isOpen, setForm: handleCloseForm }} editingDocType={editingDocType} onCreate={createDocumentType} onUpdate={updateDocumentType} /></div>;
 }
 
 function Data({ params }: DataProps) {
@@ -49,7 +55,7 @@ function Data({ params }: DataProps) {
     { key: 'isActive', label: 'Status', sortable: true, width: '120px', render: (value) => <Badge variant={value ? 'success' : 'danger'}>{value ? 'Active' : 'Inactive'}</Badge> },
   ];
   return (
-    <div className="p-0">
+    <div className="p-0 inv-route-form-hidden">
       <TableContainer title="Document Types" stats={<div className="flex items-center gap-2 rounded-md bg-purple-600 px-3 py-1.5 text-white"><ImStatsBars className="h-4 w-4" /><span className="text-sm font-semibold">{filtered.length} of {params.rows.length} Types</span></div>} actions={<><SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search document types..." /><CreateButton onClick={params.onOpenCreate}>New Document Type</CreateButton></>}>
         <div className="mb-4">
           <select className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500" value={params.filterAppliesTo} onChange={(e) => params.setFilterAppliesTo(e.target.value)}>
@@ -86,8 +92,56 @@ function Form({ params, editingDocType, onCreate, onUpdate }: FormExtendedProps)
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { const { name, value, type } = e.target; const checked = (e.target as HTMLInputElement).checked; setFormData({ ...formData, [name]: type === "checkbox" ? checked : value }); };
   const handleGenerateCode = async () => { setIsGeneratingCode(true); try { const response = await api.post<{ value: string }>("/foundation/number-sequences/generate/DOC_TYPE"); setFormData((prev) => ({ ...prev, documentCode: response.data.value || "" })); } catch { setErrors((prev) => ({ ...prev, submit: "Failed to generate code" })); } finally { setIsGeneratingCode(false); } };
   const handleSubmit = async () => { const v: Record<string, string> = {}; if (!formData.documentCode.trim()) v.documentCode = "Code required"; if (!formData.documentName.trim()) v.documentName = "Name required"; if (!formData.appliesTo.trim()) v.appliesTo = "Applies To required"; if (Object.keys(v).length > 0) { setErrors(v); return; } setIsSubmitting(true); try { if (editingDocType) { await onUpdate(editingDocType.id, formData); } else { await onCreate(formData); } setFormData({ documentCode: "", documentName: "", appliesTo: "", isMandatory: false, isActive: true }); setErrors({}); params.setForm(false);} catch { setErrors({ submit: editingDocType ? "Failed to update type" : "Failed to save type" }); } finally { setIsSubmitting(false); } };
-  return <section style={params.form ? { ...showTransitionAnime, display: "flex", justifyContent: "center", alignItems: "center", position: "fixed", top: "0px", left: "0px", width: "100vw", height: "100vh", zIndex: 1, backgroundColor: "rgba(0,0,0,0.5)" } : { ...hideTransitionAnime, height: "0px", overflow: "hidden", zIndex: -2 }}><form className="form" onSubmit={(e) => e.preventDefault()}><h3 style={{ marginBottom: "20px", textAlign: "center", color: "#333" }}>{editingDocType ? "Edit Document Type" : "Add Document Type"}</h3><div className="formRow"><label className="label">Code *</label><input name="documentCode" value={formData.documentCode} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.documentCode && <span className="error">{errors.documentCode}</span>}</div><div className="formRow"><button type="button" className="submit" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "Generating..." : "Generate Code"}</button></div><div className="formRow"><label className="label">Name *</label><input name="documentName" value={formData.documentName} onChange={handleChange} className="input dbColor" /></div><div style={{ width: "100%", display: "flex" }}>{errors.documentName && <span className="error">{errors.documentName}</span>}</div><div className="formRow"><label className="label">Applies To *</label><select name="appliesTo" value={formData.appliesTo} onChange={handleChange} className="select dbColor"><option value="">Select...</option><option value="Individual">Individual</option><option value="Company">Company</option><option value="Both">Both</option></select></div><div style={{ width: "100%", display: "flex" }}>{errors.appliesTo && <span className="error">{errors.appliesTo}</span>}</div><div className="formRow"><label className="label">Mandatory</label><input name="isMandatory" type="checkbox" checked={formData.isMandatory} onChange={handleChange} className="checkbox" /></div><div className="formRow"><label className="label">Active</label><input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} className="checkbox" /></div>{errors.submit && <span className="error">{errors.submit}</span>}<div className="formRowSubmit"><button type="button" className="submit pbColor lColor1" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? (editingDocType ? "Updating..." : "Saving...") : (editingDocType ? "Update Type" : "Save Type")}</button><button type="button" className="submit lColor1 cancel-button" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button></div></form><div onClick={() => params.setForm(false)}><Overlay /></div></section>;
+  if (!params.form) return null;
+  return (
+    <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>
+      <div className="inv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="inv-modal-header">
+          <div className="inv-modal-header-left">
+            <div>
+              <div className="inv-modal-title">{editingDocType ? "Edit Document Type" : "New Document Type"}</div>
+              <div className="inv-modal-subtitle">Configure onboarding and compliance document requirements.</div>
+            </div>
+          </div>
+          <button className="inv-modal-close" onClick={() => params.setForm(false)}>×</button>
+        </div>
+        <div className="inv-modal-body">
+          <div className="inv-form-section">
+            <div className="inv-form-section-title"><span className="inv-form-section-title-text">Document Definition</span><div className="inv-form-section-line" /></div>
+            <div className="inv-form-grid">
+              <FormField label="Document Code" req error={errors.documentCode}>
+                <div className="inv-code-wrap">
+                  <input name="documentCode" value={formData.documentCode} onChange={handleChange} className={`inv-input${errors.documentCode ? " inv-input-error" : ""}`} placeholder="e.g. CERT_INCORP" disabled={isSubmitting || isGeneratingCode} />
+                  <button type="button" className="inv-btn-generate" onClick={() => void handleGenerateCode()} disabled={isSubmitting || isGeneratingCode}>{isGeneratingCode ? "…" : "Generate"}</button>
+                </div>
+              </FormField>
+              <FormField label="Document Name" req error={errors.documentName}>
+                <input name="documentName" value={formData.documentName} onChange={handleChange} className={`inv-input${errors.documentName ? " inv-input-error" : ""}`} placeholder="Enter document name" disabled={isSubmitting} />
+              </FormField>
+              <FormField label="Applies To" req error={errors.appliesTo}>
+                <select name="appliesTo" value={formData.appliesTo} onChange={handleChange} className={`inv-select${errors.appliesTo ? " inv-input-error" : ""}`} disabled={isSubmitting}>
+                  <option value="">Select audience...</option>
+                  <option value="Individual">Individual</option>
+                  <option value="Company">Company</option>
+                  <option value="Both">Both</option>
+                </select>
+              </FormField>
+              <div className="inv-checkbox-group">
+                <label className="inv-checkbox-label"><input name="isMandatory" type="checkbox" checked={formData.isMandatory} onChange={handleChange} disabled={isSubmitting} />Mandatory document</label>
+                <label className="inv-checkbox-label"><input name="isActive" type="checkbox" checked={formData.isActive} onChange={handleChange} disabled={isSubmitting} />Active type</label>
+              </div>
+            </div>
+          </div>
+          {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
+        </div>
+        <div className="inv-modal-footer">
+          <button type="button" className="inv-btn-cancel" onClick={() => params.setForm(false)} disabled={isSubmitting}>Cancel</button>
+          <button type="button" className="inv-btn-submit" onClick={handleSubmit} disabled={isSubmitting}>
+            <span className="inv-btn-submit-accent">+</span>
+            {isSubmitting ? (editingDocType ? "Updating..." : "Creating...") : (editingDocType ? "Update Type" : "Create Type")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
-
-const showTransitionAnime: React.CSSProperties = { position: "fixed", top: "0px", left: "0px", opacity: 1, transition: "all 0.3s ease-out" };
-const hideTransitionAnime: React.CSSProperties = { position: "fixed", top: "500px", left: "50px", opacity: 0, transition: "all 0.3s ease-out" };

@@ -1187,3 +1187,99 @@
 
   .inv-tl-text { align-items: flex-start; text-align: left; }
 }
+
+@media (max-width: 560px) {
+  .inv-wizard-shell,
+  .inv-pending-shell,
+  .inv-approved-shell {
+    padding: 14px 10px 28px;
+  }
+
+  .inv-wizard-hero,
+  .inv-pending-hero,
+  .inv-approved-hero {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+
+  .inv-wizard-hero h1,
+  .inv-pending-copy h1,
+  .inv-approved-copy h1 {
+    font-size: 24px;
+    line-height: 1.18;
+  }
+
+  .inv-wizard-hero p,
+  .inv-pending-copy p,
+  .inv-approved-copy p {
+    font-size: 13px;
+  }
+
+  .inv-stepper {
+    margin: 12px 10px 0;
+    padding: 12px;
+    gap: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .inv-stepper::-webkit-scrollbar { display: none; }
+
+  .inv-step {
+    min-width: 56px;
+    gap: 8px;
+  }
+
+  .inv-step-circle {
+    width: 36px;
+    height: 36px;
+    font-size: 12px;
+  }
+
+  .inv-wizard-body {
+    padding: 14px 10px 0;
+  }
+
+  .inv-step-card,
+  .inv-pending-status-card,
+  .inv-approved-meta,
+  .inv-info-cards {
+    border-radius: 18px;
+  }
+
+  .inv-step-card {
+    padding: 16px 14px;
+  }
+
+  .inv-step-card h2 {
+    font-size: 20px;
+  }
+
+  .inv-step-card p {
+    font-size: 13px;
+  }
+
+  .inv-field,
+  .inv-review-card,
+  .inv-approved-meta-card,
+  .inv-info-card {
+    padding: 14px;
+  }
+
+  .inv-step-actions,
+  .inv-pending-actions,
+  .inv-approved-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inv-step-actions button,
+  .inv-pending-actions button,
+  .inv-approved-actions button,
+  .inv-step-actions a,
+  .inv-pending-actions a,
+  .inv-approved-actions a {
+    width: 100%;
+    justify-content: center;
+  }
+}

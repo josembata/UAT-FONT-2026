@@ -9,6 +9,8 @@ import useCurrencies from "../../../hooks/master_setup/useCurrencies";
 import { api } from "../../../../../config/api";
 import { Badge, DataTable, SearchInput, StatsPill, TableContainer, type Column } from "../DataTable";
 import { CreateButton } from "../CreateButton";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -32,7 +34,7 @@ interface DataProps {
 export default function FundsForm() {
   const { funds, loading, error, fetchFunds, createFund, updateFund, deleteFund, approveFund, fetchLifecycleEvents, executeLifecycleAction } = useFunds();
   const { currencies, fetchCurrencies } = useCurrencies();
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [editingFund, setEditingFund] = useState<Fund | null>(null);
   const [selectedFundId, setSelectedFundId] = useState<number | null>(null);
   const [lifecycleEvents, setLifecycleEvents] = useState<FundLifecycleEvent[]>([]);
@@ -69,21 +71,25 @@ export default function FundsForm() {
     }
   };
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedFund = funds.find((item) => String(item.id) === formRoute.editId);
+    if (matchedFund) setEditingFund(matchedFund);
+  }, [formRoute.editId, funds]);
+
   const handleEdit = (item: Fund) => {
     setEditingFund(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleSetForm = (value: boolean) => {
-    if (!value) {
-      setEditingFund(null);
-    }
-    setForm(value);
+    formRoute.setOpen(value);
+    setEditingFund(null);
   };
 
   return (
     <div style={{ position: "relative" }}>
-      <Data params={{ funds, loading, error, form, setForm: handleSetForm, onEdit: handleEdit, onDelete: handleDelete, onApprove: approveFund, onSelect: (item) => setSelectedFundId(item.id), selectedFundId }} />
+      <Data params={{ funds, loading, error, form: formRoute.isOpen, setForm: handleSetForm, onEdit: handleEdit, onDelete: handleDelete, onApprove: approveFund, onSelect: (item) => setSelectedFundId(item.id), selectedFundId }} />
       {selectedFund ? (
         <LifecyclePanel
           fund={selectedFund}
@@ -97,7 +103,7 @@ export default function FundsForm() {
           }}
         />
       ) : null}
-      <Form params={{ form, setForm: handleSetForm }} editingFund={editingFund} onCreate={createFund} onUpdate={updateFund} currencies={currencies.map((c) => ({ id: c.id, code: c.currencyCode, name: c.currencyName }))} />
+      <Form params={{ form: formRoute.isOpen, setForm: handleSetForm }} editingFund={editingFund} onCreate={createFund} onUpdate={updateFund} currencies={currencies.map((c) => ({ id: c.id, code: c.currencyCode, name: c.currencyName }))} />
     </div>
   );
 }
@@ -420,14 +426,6 @@ function Form({ params, editingFund, onCreate, onUpdate, currencies }: FormExten
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

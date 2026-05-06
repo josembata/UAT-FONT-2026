@@ -337,7 +337,7 @@ export default function SideNavContents({ params }: Props) {
     const renderSubMenu = (section: MenuSection) => (
         <div
             className={`
-                flex w-full flex-col gap-0.5 overflow-hidden pl-4 capitalize transition-all duration-300 ease-in-out
+                flex w-full flex-col gap-0.5 overflow-hidden pl-3 sm:pl-4 capitalize transition-all duration-300 ease-in-out
                 ${activeMenu === section.key && showSubMenu ? 'max-h-[1200px] opacity-100 translate-x-0' : 'max-h-0 opacity-0 -translate-x-2'}
             `}
         >
@@ -350,7 +350,7 @@ export default function SideNavContents({ params }: Props) {
                         <button
                             onClick={() => handleSubMenuClick(group.label, section.key)}
                             className={`
-                                group flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200
+                                group flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2.5 text-[11px] font-semibold transition-all duration-200 sm:px-3 sm:text-xs
                                 ${isActiveGroup 
                                     ? isPublicTheme
                                         ? 'bg-[rgba(23,32,51,0.06)] text-[#7b5d18]'
@@ -368,7 +368,7 @@ export default function SideNavContents({ params }: Props) {
                         </button>
 
                         {isExpanded && (
-                            <div className="flex flex-col gap-1 overflow-hidden pl-6 pt-1.5 transition-all duration-200">
+                            <div className="flex flex-col gap-1 overflow-hidden pl-4 pt-1.5 transition-all duration-200 sm:pl-6">
                                 {miniSubItems.map((item) => {
                                     const isActiveMiniSub = (section.key === currentSectionKey && normalizePathToken(group.label) === currentSubRoute && item.routeSegment === currentMiniRoute) || params.miniSubCurrentMenu === item.label;
                                     return (
@@ -376,7 +376,7 @@ export default function SideNavContents({ params }: Props) {
                                             key={item.label}
                                             onClick={() => handleMiniSubClick(item, section.key, group.label)}
                                             className={`
-                                                group flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-xs transition-all
+                                                group flex cursor-pointer items-center gap-2 rounded-xl px-2 py-2 text-[11px] transition-all sm:px-2.5 sm:text-xs
                                                 ${isActiveMiniSub 
                                                     ? isPublicTheme
                                                         ? 'bg-[rgba(196,155,64,0.14)] pl-3 font-semibold text-[#172033]'
@@ -408,7 +408,7 @@ export default function SideNavContents({ params }: Props) {
                         key={item.label}
                         onClick={() => handleSubMenuClick(item.label, section.key)}
                         className={`
-                            group flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all
+                            group flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2.5 text-[11px] font-semibold transition-all sm:px-3 sm:text-xs
                             ${isActiveItem 
                                 ? isPublicTheme
                                     ? 'bg-[rgba(23,32,51,0.06)] text-[#7b5d18]'
@@ -445,28 +445,28 @@ export default function SideNavContents({ params }: Props) {
     };
 
     return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5 sm:gap-3">
             {/* Logo */}
-            <div className={`mb-3 overflow-hidden rounded-[28px] p-5 ${
+            <div className={`mb-2 overflow-hidden rounded-[22px] p-4 sm:mb-3 sm:rounded-[28px] sm:p-5 ${
                 isPublicTheme
                     ? "border border-[rgba(23,32,51,0.08)] bg-[linear-gradient(160deg,rgba(255,255,255,0.96),rgba(245,240,231,0.96))] shadow-[0_16px_36px_rgba(18,27,42,0.08)]"
                     : "border border-white/10 bg-[linear-gradient(160deg,rgba(9,26,48,0.96),rgba(10,68,88,0.94))] shadow-[0_28px_60px_rgba(1,10,24,0.42)]"
             }`}>
-                <div className={`mb-4 flex items-center justify-center rounded-[22px] p-4 ${
+                <div className={`mb-3 flex items-center justify-center rounded-[18px] p-3 sm:mb-4 sm:rounded-[22px] sm:p-4 ${
                     isPublicTheme
                         ? "border border-[rgba(23,32,51,0.08)] bg-[radial-gradient(circle_at_top,rgba(196,155,64,0.18),transparent_55%),rgba(255,255,255,0.86)]"
                         : "border border-white/10 bg-[radial-gradient(circle_at_top,rgba(201,169,97,0.28),transparent_55%),rgba(255,255,255,0.05)]"
                 }`}>
                     <img
                         src={companyLogo}
-                        className={`h-16 w-auto rounded-[18px] border border-[rgba(23,32,51,0.12)] bg-[radial-gradient(circle_at_top,rgba(201,169,97,0.22),transparent_56%),linear-gradient(135deg,#12213a_0%,#1d3557_58%,#2b4a78_100%)] p-2 shadow-[0_12px_24px_rgba(17,25,40,0.16)] ${isPublicTheme ? "" : "drop-shadow-[0_14px_30px_rgba(0,0,0,0.38)]"}`}
+                        className={`h-12 w-auto rounded-[16px] border border-[rgba(23,32,51,0.12)] bg-[radial-gradient(circle_at_top,rgba(201,169,97,0.22),transparent_56%),linear-gradient(135deg,#12213a_0%,#1d3557_58%,#2b4a78_100%)] p-2 shadow-[0_12px_24px_rgba(17,25,40,0.16)] sm:h-16 sm:rounded-[18px] ${isPublicTheme ? "" : "drop-shadow-[0_14px_30px_rgba(0,0,0,0.38)]"}`}
                         alt="Company Logo"
                     />
                 </div>
                 <div className="text-left">
-                    <p className={`text-[10px] font-semibold uppercase tracking-[0.32em] ${isPublicTheme ? "text-[#7d6217]" : "text-[rgba(255,255,255,0.56)]"}`}>Command center</p>
-                    <p className={`mt-2 text-base font-black ${isPublicTheme ? "text-[#172033]" : "text-white"}`}>Premium fund operations</p>
-                    <p className={`mt-1 text-xs leading-5 ${isPublicTheme ? "text-[#5d697e]" : "text-[rgba(255,255,255,0.7)]"}`}>Elegant control, fast navigation, and a calmer operator experience.</p>
+                    <p className={`text-[9px] font-semibold uppercase tracking-[0.26em] sm:text-[10px] sm:tracking-[0.32em] ${isPublicTheme ? "text-[#7d6217]" : "text-[rgba(255,255,255,0.56)]"}`}>Command center</p>
+                    <p className={`mt-2 text-sm font-black sm:text-base ${isPublicTheme ? "text-[#172033]" : "text-white"}`}>Premium fund operations</p>
+                    <p className={`mt-1 text-[11px] leading-4 sm:text-xs sm:leading-5 ${isPublicTheme ? "text-[#5d697e]" : "text-[rgba(255,255,255,0.7)]"}`}>Elegant control, fast navigation, and a calmer operator experience.</p>
                 </div>
             </div>
 
@@ -479,7 +479,7 @@ export default function SideNavContents({ params }: Props) {
                     params.setMiniSubCurrentMenu("dashboard");
                 }}
                 className={`
-                    group flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold transition-all duration-300
+                    group flex cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-semibold transition-all duration-300 sm:px-4 sm:py-3.5
                     ${params.currentMenu === "dashboard" 
                         ? isPublicTheme
                             ? 'bg-[linear-gradient(135deg,rgba(196,155,64,0.18),rgba(43,74,120,0.18))] text-[#172033] shadow-[0_12px_26px_rgba(18,27,42,0.08)] ring-1 ring-[rgba(196,155,64,0.18)]'
@@ -501,7 +501,7 @@ export default function SideNavContents({ params }: Props) {
                     <button
                         onClick={() => handleMenuClick(section)}
                         className={`
-                            group flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold transition-all duration-300
+                            group flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-semibold transition-all duration-300 sm:px-4 sm:py-3.5
                             ${params.currentMenu === section.key 
                                 ? isPublicTheme
                                     ? 'bg-[linear-gradient(135deg,rgba(196,155,64,0.18),rgba(43,74,120,0.18))] text-[#172033] shadow-[0_12px_26px_rgba(18,27,42,0.08)] ring-1 ring-[rgba(196,155,64,0.18)]'

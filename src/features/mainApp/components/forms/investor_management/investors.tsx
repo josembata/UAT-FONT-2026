@@ -11,6 +11,8 @@ import { formatApiError } from "../../../shared/utils/formatApiError";
 import { markApiErrorHandled } from "../../../../../config/api";
 import type { PaginationState } from "../../../shared/utils/pagination";
 import { DataTable, Pagination, Badge, type Column } from "../DataTable";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 /* ── Types ── */
 interface FormProps { params: { form: boolean; setForm: (arg: boolean) => void } }
@@ -41,16 +43,26 @@ export default function InvestorsForm() {
   const { investors, loading, error, pagination, fetchInvestors, createInvestor, updateInvestor, deleteInvestor, approveInvestor } = useInvestors();
   const { investorTypes, fetchInvestorTypes } = useInvestorTypes();
   const { riskCategories, fetchRiskCategories } = useRiskCategories();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
+  const form = formRoute.isOpen;
   const [editingInvestor, setEditingInvestor] = useState<Investor | null>(null);
   const [query, setQuery] = useState("");
 
   useEffect(() => { fetchInvestorTypes(); fetchRiskCategories(); }, []);
   useEffect(() => { void fetchInvestors({ paged: true, page: 0, size: pagination.size, q: query }); }, [query]);
 
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedInvestor = investors.find((item) => String(item.id) === formRoute.editId);
+    if (matchedInvestor) setEditingInvestor(matchedInvestor);
+  }, [formRoute.editId, investors]);
+
   const handleDelete = async (id: number) => { if (window.confirm("Delete this investor?")) await deleteInvestor(id); };
-  const handleEdit = (item: Investor) => { setEditingInvestor(item); setForm(true); };
-  const handleFormVisibility = (isOpen: boolean) => { setForm(isOpen); if (!isOpen) setEditingInvestor(null); };
+  const handleEdit = (item: Investor) => { setEditingInvestor(item); formRoute.openEdit(item.id); };
+  const handleFormVisibility = (isOpen: boolean) => {
+    formRoute.setOpen(isOpen);
+    setEditingInvestor(null);
+  };
 
   return (
     <div style={{ position: "relative", fontFamily: "var(--inv-font-body)" }}>
@@ -156,7 +168,7 @@ function Data({ params }: DataProps) {
   const pendingApprovals = params.rows.filter(r => !r.approvedAt && !r.approvedBy && kycProgressByInvestor[r.id]?.completed);
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       {/* ── Toolbar ── */}
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
@@ -313,14 +325,6 @@ function Form({ params, editingInvestor, onCreate, onUpdate, options }: Extended
   };
 
   if (!params.form) return null;
-
-  const F = ({ label, req, error, children }: { label: string; req?: boolean; error?: string; children: React.ReactNode }) => (
-    <div className="inv-field">
-      <label className={`inv-label${req ? " inv-label-req" : ""}`}>{label}</label>
-      {children}
-      {error && <span className="inv-error-msg">{error}</span>}
-    </div>
-  );
 
   return (
     <div className="inv-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) params.setForm(false); }}>

@@ -11,7 +11,10 @@ import useInvestmentAllocations, {
   type InvestmentAllocationStrategy,
 } from "../../../hooks/investment_allocation/useInvestmentAllocations";
 import useFundPortfolioPositions, { type FundPortfolioPosition } from "../../../hooks/transactions/useFundPortfolioPositions";
+import { CreateButton } from "../shared/CreateButton";
 import { Badge, DataTable as SharedDataTable, type Column } from "../DataTable";
+import { FormField as F } from "../shared/FormField";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -143,7 +146,7 @@ function formatDateTime(value?: string | null) {
 export default function AllocationBatchesForm() {
   const { funds, fetchFunds } = useFunds();
   const { batches, loading, error, fetchBatches, getBatch, previewBatch, applyBatch, deleteBatch } = useInvestmentAllocations();
-  const [form, setForm] = useState(false);
+  const formRoute = useRouteDrivenForm();
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [selectedBatch, setSelectedBatch] = useState<AllocationBatchDetail | null>(null);
 
@@ -178,8 +181,8 @@ export default function AllocationBatchesForm() {
         funds={funds}
         loading={loading}
         error={error}
-        form={form}
-        setForm={setForm}
+        form={formRoute.isOpen}
+        setForm={formRoute.setOpen}
         filterStatus={filterStatus}
         setFilterStatus={setFilterStatus}
         onDelete={handleDelete}
@@ -187,7 +190,7 @@ export default function AllocationBatchesForm() {
         onRefresh={fetchBatches}
         onView={handleView}
       />
-      <CreateForm params={{ form, setForm }} funds={funds} onPreview={previewBatch} onOpenPreview={setSelectedBatch} />
+      <CreateForm params={{ form: formRoute.isOpen, setForm: formRoute.setOpen }} funds={funds} onPreview={previewBatch} onOpenPreview={setSelectedBatch} />
       {selectedBatch && <PreviewModal batch={selectedBatch} funds={funds} onApply={handleApply} onClose={() => setSelectedBatch(null)} />}
     </div>
   );
@@ -236,7 +239,7 @@ function AllocationBatchesTable({ batches, funds, loading, error, form, setForm,
   ];
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">Allocation Batches</div>
@@ -448,39 +451,29 @@ function CreateForm({ params, funds, onPreview, onOpenPreview }: FormProps & { f
                 <div className="inv-form-section-line" />
               </div>
               <div className="inv-form-grid">
-                <div className="inv-field">
-                  <label className="inv-label inv-label-req">Fund</label>
+                <F label="Fund" req error={errors.fundId}>
                   <select className={`inv-select${errors.fundId ? " inv-input-error" : ""}`} name="fundId" value={formData.fundId} onChange={handleChange} disabled={isSubmitting}>
                     <option value="">Select Fund</option>
                     {funds.map((fund) => <option key={fund.id} value={fund.id}>{fund.fundName || fund.fundCode || `Fund ${fund.id}`}</option>)}
                   </select>
-                  {errors.fundId && <span className="inv-error-msg">{errors.fundId}</span>}
-                </div>
-                <div className="inv-field">
-                  <label className="inv-label inv-label-req">Allocation Date</label>
+                </F>
+                <F label="Allocation Date" req error={errors.allocationDate}>
                   <input type="date" className={`inv-input${errors.allocationDate ? " inv-input-error" : ""}`} name="allocationDate" value={formData.allocationDate} onChange={handleChange} disabled={isSubmitting} />
-                  {errors.allocationDate && <span className="inv-error-msg">{errors.allocationDate}</span>}
-                </div>
-                <div className="inv-field">
-                  <label className="inv-label inv-label-req">Strategy</label>
+                </F>
+                <F label="Strategy" req>
                   <select className="inv-select" name="strategy" value={formData.strategy} onChange={handleChange} disabled={isSubmitting}>
                     {strategies.map((strategy) => <option key={strategy.value} value={strategy.value}>{strategy.label}</option>)}
                   </select>
-                </div>
-                <div className="inv-field">
-                  <label className="inv-label inv-label-req">Total Amount</label>
+                </F>
+                <F label="Total Amount" req error={errors.totalAmount}>
                   <input type="number" className={`inv-input${errors.totalAmount ? " inv-input-error" : ""}`} name="totalAmount" value={formData.totalAmount} onChange={handleChange} min="0" step="0.01" disabled={isSubmitting} />
-                  {errors.totalAmount && <span className="inv-error-msg">{errors.totalAmount}</span>}
-                </div>
-                <div className="inv-field">
-                  <label className="inv-label">Cash Reserve</label>
+                </F>
+                <F label="Cash Reserve">
                   <input type="number" className="inv-input" name="cashReserveAmount" value={formData.cashReserveAmount} onChange={handleChange} min="0" step="0.01" disabled={isSubmitting} />
-                </div>
-                <div className="inv-field">
-                  <label className="inv-label">Max Position Weight %</label>
+                </F>
+                <F label="Max Position Weight %" error={errors.maxPositionWeightPct}>
                   <input type="number" className={`inv-input${errors.maxPositionWeightPct ? " inv-input-error" : ""}`} name="maxPositionWeightPct" value={formData.maxPositionWeightPct} onChange={handleChange} min="0" max="100" step="0.01" disabled={isSubmitting} />
-                  {errors.maxPositionWeightPct && <span className="inv-error-msg">{errors.maxPositionWeightPct}</span>}
-                </div>
+                </F>
               </div>
             </div>
 
@@ -575,10 +568,9 @@ function CreateForm({ params, funds, onPreview, onOpenPreview }: FormProps & { f
               </div>
               {formData.strategy === "CUSTOM_TARGET" && <div className="inv-static-note" style={{ marginBottom: "10px" }}>The grid serializes automatically to the existing backend custom target format using instrument code when available.</div>}
               {errors.customWeightsInput && <div className="inv-submit-error" style={{ marginBottom: "10px" }}>{errors.customWeightsInput}</div>}
-              <div className="inv-field">
-                <label className="inv-label">Notes</label>
+              <F label="Notes">
                 <textarea className="inv-textarea" name="notes" value={formData.notes} onChange={handleChange} rows={3} disabled={isSubmitting} />
-              </div>
+              </F>
             </div>
 
             {errors.submit && <div className="inv-submit-error">{errors.submit}</div>}
@@ -897,5 +889,5 @@ function PreviewModal({ batch, funds, onApply, onClose }: { batch: AllocationBat
 }
 
 function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(!params.form)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Batch</button>;
+  return <CreateButton onClick={() => params.setForm(true)}>New Batch</CreateButton>;
 }

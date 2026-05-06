@@ -4,7 +4,9 @@ import { FaCircle, FaSignOutAlt } from "react-icons/fa";
 import useUsers, { type User } from "../../../hooks/access_control/useUsers";
 import useUserSessions, { type SaveUserSessionDTO, type UserSession } from "../../../hooks/access_control/useUserSessions";
 import type { PaginationState } from "../../../shared/utils/pagination";
+import { CreateButton } from "../shared/CreateButton";
 import { Badge, DataTable, Pagination, type Column } from "../DataTable";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 interface FormProps {
   params: { form: boolean; setForm: (arg: boolean) => void };
@@ -32,7 +34,7 @@ export default function UserSessionsForm() {
   const { sessions, pagination, loading, error, fetchUserSessions, saveUserSession, deleteUserSession } = useUserSessions();
   const { users, fetchUsers } = useUsers();
 
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [editingSession, setEditingSession] = useState<UserSession | null>(null);
 
   useEffect(() => {
@@ -41,6 +43,11 @@ export default function UserSessionsForm() {
       fetchUsers(),
     ]);
   }, []);
+  useEffect(() => {
+    if (!formRoute.editId) return;
+    const matchedSession = sessions.find((item) => String(item.id) === formRoute.editId);
+    if (matchedSession) setEditingSession(matchedSession);
+  }, [formRoute.editId, sessions]);
 
   const usersById = useMemo(() => {
     const map = new Map<number, User>();
@@ -50,12 +57,12 @@ export default function UserSessionsForm() {
 
   const handleOpenCreate = () => {
     setEditingSession(null);
-    setForm(true);
+    formRoute.openCreate();
   };
 
   const handleEdit = (item: UserSession) => {
     setEditingSession(item);
-    setForm(true);
+    formRoute.openEdit(item.id);
   };
 
   const handleDelete = async (id: number) => {
@@ -81,13 +88,13 @@ export default function UserSessionsForm() {
 
   const handleSave = async (payload: SaveUserSessionDTO) => {
     const saved = await saveUserSession(payload);
-    setForm(false);
+    formRoute.close();
     setEditingSession(null);
     return saved;
   };
 
   const handleClose = () => {
-    setForm(false);
+    formRoute.close();
     setEditingSession(null);
   };
 
@@ -99,7 +106,7 @@ export default function UserSessionsForm() {
           pagination,
           loading,
           error,
-          form,
+          form: formRoute.isOpen,
           setForm: handleOpenCreate,
           onEdit: handleEdit,
           onDelete: handleDelete,
@@ -111,7 +118,7 @@ export default function UserSessionsForm() {
         }}
       />
       <Form
-        params={{ form, setForm: handleClose }}
+        params={{ form: formRoute.isOpen, setForm: handleClose }}
         users={users}
         editingSession={editingSession}
         onSave={handleSave}
@@ -239,7 +246,7 @@ function Data({ params }: DataProps) {
   const totalPages = Math.ceil(params.pagination.totalElements / params.pagination.size);
 
   return (
-    <div className="inv-table-wrap">
+    <div className="inv-table-wrap inv-route-form-hidden">
       <div className="inv-toolbar">
         <div className="inv-toolbar-left">
           <div className="inv-toolbar-title">User Sessions</div>
@@ -503,7 +510,7 @@ function Form({ params, users, editingSession, onSave }: FormExtraProps) {
 }
 
 function Button({ params }: FormProps) {
-  return <button type="button" onClick={() => params.setForm(true)} className="inv-btn-create"><span className="inv-btn-create-icon">+</span>New Session</button>;
+  return <CreateButton onClick={() => params.setForm(true)}>New Session</CreateButton>;
 }
 
 function toDateTimeLocal(value?: string | null): string {

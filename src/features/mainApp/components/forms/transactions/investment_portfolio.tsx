@@ -4,7 +4,9 @@ import '../table.css';
 import { RiDeleteBin5Line } from "react-icons/ri";
 import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { ImStatsBars } from "react-icons/im";
-import { FaCheckCircle, FaTimesCircle, FaChartPie, FaPlus, /*FaBuilding ,*/ FaCalendarAlt, /*FaPercentage*/ } from "react-icons/fa";
+import { FaCheckCircle, FaTimesCircle, FaChartPie, /*FaBuilding ,*/ FaCalendarAlt, /*FaPercentage*/ } from "react-icons/fa";
+import { CreateButton } from "../shared/CreateButton";
+import { useRouteDrivenForm } from "../shared/useRouteDrivenForm";
 
 // ================= TYPES =================
 interface InvestmentRow {
@@ -165,13 +167,13 @@ export default function InvestmentPortfolio() {
     },
   ];
 
-  const [form, setForm] = useState<boolean>(false);
+  const formRoute = useRouteDrivenForm();
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
   return (
     <div style={{ position: 'relative' }}>
-      <Data params={{ dummyData_from_API, form, setForm, filterStatus, setFilterStatus }} />
-      <Form params={{ form, setForm }} />
+      <Data params={{ dummyData_from_API, form: formRoute.isOpen, setForm: formRoute.setOpen, filterStatus, setFilterStatus }} />
+      <Form params={{ form: formRoute.isOpen, setForm: formRoute.setOpen }} />
     </div>
   );
 }
@@ -268,7 +270,7 @@ function Data({ params }: DataProps) {
   };
 
   return (
-    <div className="table-container">
+    <div className="table-container inv-route-form-hidden">
       {/* Header */}
       <div className="top-sub-container-left">
         <h2 className="heading">
@@ -541,5 +543,5 @@ function Form({ params }: FormProps) {
 }
 
 function Button({ params }: FormProps) {
-  return <button onClick={() => params.setForm(!params.form)} className="submit-btn"><FaPlus style={{ marginRight: '6px' }} />Add Investment</button>;
+  return <CreateButton onClick={() => params.setForm(true)}>Add Investment</CreateButton>;
 }

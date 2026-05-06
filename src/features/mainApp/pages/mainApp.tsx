@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect, useContext, useRef } from "react";
 import { useLocation, Outlet, useNavigate } from "react-router-dom";
 import SideNavContainer from "../components/sideNavContainer";
 import SideNavContents from "../components/sideNavContents";
@@ -43,6 +43,7 @@ function isTransactionRestrictedPath(pathname: string): boolean {
 export default function MainApp() {
     const authCtx = useContext(AuthContextProvider);
     const navigate = useNavigate();
+    const previousPathRef = useRef<string | null>(null);
     const [windowWidth, setwindowWidth] = useState(window.innerWidth);
     const [currentMenu, setCurrentMenu] = useState('dashboard');
     const [subContents, setSubContents] = useState<subContentType | null>(null);
@@ -125,6 +126,14 @@ export default function MainApp() {
             }
         }
     }, [location.pathname]);
+
+    useEffect(() => {
+        if (previousPathRef.current !== null && previousPathRef.current !== location.pathname && windowWidth < 720 && navMenu) {
+            setNavMenu(false);
+        }
+
+        previousPathRef.current = location.pathname;
+    }, [location.pathname, navMenu, setNavMenu, windowWidth]);
 
     return (
         <div className={`app-shell app-shell--${appTheme} flex h-screen overflow-hidden`}>

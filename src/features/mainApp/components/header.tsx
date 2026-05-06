@@ -10,7 +10,7 @@ import { AuthContextProvider } from "../../../stores/authContext";
 interface Props {
     navMenu: boolean,
     setNavMenu: (arg: boolean) => void;
-    appTheme: "executive" | "public";
+    appTheme: "public" | "executive";
     setAppTheme: (arg: "executive" | "public") => void;
     windowWidth: string | number;
     currentMenu: string;

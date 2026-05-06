@@ -79,9 +79,9 @@ export function DataTable<T extends Record<string, any>>({
   const totalColumns = columns.length + (hasActions ? 1 : 0) + (showSerialNumber ? 1 : 0);
 
   return (
-    <div className="overflow-hidden rounded-[10px] border border-[rgba(10,50,79,0.1)] bg-[rgba(255,255,255,0.96)] shadow-[0_2px_8px_rgba(12,26,46,0.035)] backdrop-blur-xl">
-      <div className="overflow-x-auto pb-1">
-      <table className="w-max min-w-full divide-y divide-gray-200">
+    <div className="inv-data-table-shell inv-route-form-hidden overflow-hidden rounded-[10px] border border-[rgba(10,50,79,0.1)] bg-[rgba(255,255,255,0.96)] shadow-[0_2px_8px_rgba(12,26,46,0.035)] backdrop-blur-xl">
+      <div className="inv-data-table-scroll overflow-x-auto pb-1">
+      <table className="inv-data-table w-max min-w-full divide-y divide-gray-200">
         <thead className="bg-[linear-gradient(180deg,#fbfdff,#f4f8fb)]">
           <tr>
             {showSerialNumber && (
@@ -224,7 +224,7 @@ export function Badge({ children, variant = 'default' }: { children: ReactNode; 
 
 export function TableContainer({ children, title, subtitle, stats, actions }: { children: ReactNode; title?: string; subtitle?: ReactNode; stats?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="space-y-4 max-w-full overflow-hidden">
+    <div className="inv-route-form-hidden space-y-4 max-w-full overflow-hidden">
       {(title || stats || actions) && (
       <div className="flex flex-wrap items-start justify-between gap-4 rounded-[10px] border border-[rgba(10,50,79,0.1)] bg-[linear-gradient(180deg,#ffffff,#f8fafc)] px-5 py-4 shadow-[0_2px_8px_rgba(12,26,46,0.025)] max-w-full">
           <div className="flex min-w-0 flex-1 flex-wrap items-start gap-3 max-w-full">
@@ -246,14 +246,14 @@ export function TableContainer({ children, title, subtitle, stats, actions }: { 
 
 export function SearchInput({ value, onChange, placeholder = 'Search...' }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
   return (
-    <div className="relative">
+    <div className="relative w-full md:w-auto">
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-slate-400)]">⌕</span>
       <input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="rounded-[6px] border border-[rgba(10,50,79,0.12)] bg-white pl-8 pr-4 py-2.5 text-sm text-[var(--color-ink-900)] shadow-[inset_0_1px_2px_rgba(12,26,46,0.02)] focus:border-[rgba(201,169,97,0.7)] focus:bg-[#faf5e8] focus:outline-none focus:ring-0"
+        className="w-full min-w-0 rounded-[6px] border border-[rgba(10,50,79,0.12)] bg-white pl-8 pr-4 py-2.5 text-sm text-[var(--color-ink-900)] shadow-[inset_0_1px_2px_rgba(12,26,46,0.02)] focus:border-[rgba(201,169,97,0.7)] focus:bg-[#faf5e8] focus:outline-none focus:ring-0 md:min-w-[240px]"
       />
     </div>
   );
@@ -278,13 +278,13 @@ export function Pagination({
   const endItem = Math.min(currentPage * pageSize, totalItems);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-[rgba(10,50,79,0.1)] bg-[linear-gradient(180deg,#ffffff,#f8fafc)] px-5 py-4 shadow-[0_3px_10px_rgba(12,26,46,0.03)]">
+    <div className="inv-route-form-hidden flex flex-col gap-4 rounded-[10px] border border-[rgba(10,50,79,0.1)] bg-[linear-gradient(180deg,#ffffff,#f8fafc)] px-4 py-4 shadow-[0_3px_10px_rgba(12,26,46,0.03)] sm:px-5 md:flex-row md:items-center md:justify-between">
       <div className="text-sm text-[var(--color-slate-500)]">
         Showing <span className="font-semibold">{startItem}</span> to <span className="font-semibold">{endItem}</span> of{' '}
         <span className="font-semibold">{totalItems}</span> results
       </div>
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex items-center justify-between gap-2 sm:justify-start">
           <label className="text-sm text-gray-700">Rows per page:</label>
           <select
             value={pageSize}
@@ -301,14 +301,14 @@ export function Pagination({
           <button
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage === 1}
-            className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
           >
             Previous
           </button>
           <button
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
           >
             Next
           </button>

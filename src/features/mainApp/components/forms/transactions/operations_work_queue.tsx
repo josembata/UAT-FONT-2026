@@ -90,12 +90,12 @@ export default function OperationsWorkQueue() {
   };
 
   return (
-    <div className="inv-table-wrap" style={{ display: "grid", gap: 18, padding: 16 }}>
+    <div className="inv-table-wrap inv-mobile-workspace" style={{ display: "grid", gap: 18, padding: 16 }}>
       <TableContainer
         title="Exception and Operations Work Queue"
         subtitle="Operational monitoring"
         stats={<StatsPill><ImStatsBars style={{ width: 13, height: 13 }} /><span>{filteredItems.length} of {queue?.summary.totalItems || 0} items</span></StatsPill>}
-        actions={<div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        actions={<div className="inv-mobile-toolbar-actions inv-mobile-filter-row" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <input className="input dbColor" type="date" value={asOfDate} onChange={(event) => setAsOfDate(event.target.value)} style={{ width: 150 }} />
           <input className="input dbColor" type="number" min="0" value={overdueApprovalDays} onChange={(event) => setOverdueApprovalDays(event.target.value)} style={{ width: 120 }} placeholder="Approval days" />
           <input className="input dbColor" type="number" min="0" value={postingDelayDays} onChange={(event) => setPostingDelayDays(event.target.value)} style={{ width: 120 }} placeholder="Posting days" />
@@ -112,9 +112,9 @@ export default function OperationsWorkQueue() {
 
       <SummaryCards queue={queue} />
 
-      <section style={{ display: "grid", gridTemplateColumns: "minmax(300px, 2fr) minmax(320px, 1fr)", gap: 16 }}>
+      <section className="inv-mobile-two-pane" style={{ display: "grid", gridTemplateColumns: "minmax(300px, 2fr) minmax(320px, 1fr)", gap: 16 }}>
         <div style={{ display: "grid", gap: 16 }}>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="inv-mobile-filter-row" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
             <select className="select dbColor" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
               <option value="ALL">All Categories</option>
               {categoryOptions.map((category) => (
@@ -162,7 +162,7 @@ function SummaryCards({ queue }: { queue: ReturnType<typeof useOperationsWorkQue
   ];
 
   return (
-    <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14 }}>
+    <section className="inv-mobile-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14 }}>
       {cards.map((card) => (
         <article key={card.label} style={{ border: "1px solid #e2e8f0", borderRadius: 18, padding: 18, background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)" }}>
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: "#64748b" }}>{card.label}</div>
@@ -186,8 +186,8 @@ function DetailPanel({ item, navigate }: { item: OperationsQueueItem | null; nav
   const severityStyle = SEVERITY_STYLE[item.severity] || { background: "#e2e8f0", color: "#334155" };
 
   return (
-    <section style={{ border: "1px solid #e2e8f0", borderRadius: 18, padding: 18, backgroundColor: "#ffffff", display: "grid", gap: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+    <section className="inv-mobile-detail-panel" style={{ border: "1px solid #e2e8f0", borderRadius: 18, padding: 18, backgroundColor: "#ffffff", display: "grid", gap: 14 }}>
+      <div className="inv-mobile-card-head" style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
         <div>
           <div style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5, color: "#64748b", fontWeight: 700 }}>{labelForCategory(item.category)}</div>
           <h3 style={{ margin: "6px 0 0", fontSize: 22, color: "#0f172a" }}>{item.title}</h3>
@@ -195,7 +195,7 @@ function DetailPanel({ item, navigate }: { item: OperationsQueueItem | null; nav
         <span style={{ padding: "4px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: severityStyle.background, color: severityStyle.color }}>{item.severity}</span>
       </div>
 
-      <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+      <div className="inv-mobile-detail-grid" style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
         <DetailField label="Reference" value={item.reference} />
         <DetailField label="Status" value={item.status} />
         <DetailField label="Fund" value={item.fundCode ? `${item.fundCode} | ${item.fundName || ""}` : item.fundName} />
